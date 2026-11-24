@@ -45,6 +45,7 @@ public final class ChatClientUI extends JFrame implements ChatClient.Listener {
         bindActions();
         setConnectedControls(false);
         pack();
+        setMinimumSize(getSize());
         setLocationByPlatform(true);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
     }
@@ -54,6 +55,7 @@ public final class ChatClientUI extends JFrame implements ChatClient.Listener {
         connectionPanel.setBorder(BorderFactory.createEmptyBorder(8, 8, 4, 8));
         GridBagConstraints constraints = new GridBagConstraints();
         constraints.insets = new Insets(2, 4, 2, 4);
+        constraints.gridx = 0;
         constraints.gridy = 0;
 
         addConnectionField(connectionPanel, constraints, "Server:", hostField);
@@ -92,10 +94,10 @@ public final class ChatClientUI extends JFrame implements ChatClient.Listener {
 
     private static void addConnectionField(
             JPanel panel, GridBagConstraints constraints, String label, JTextField field) {
-        constraints.gridx++;
         panel.add(new JLabel(label), constraints);
         constraints.gridx++;
         panel.add(field, constraints);
+        constraints.gridx++;
     }
 
     private void bindActions() {
