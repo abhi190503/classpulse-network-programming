@@ -14,13 +14,14 @@ import org.junit.jupiter.api.Timeout;
 class ChatClientTest {
     @Test
     void rejectsInvalidUsernameMessageAndAddressInputs() {
-        ChatClient client = new ChatClient(new ChatClient.Listener() {
-        });
+        try (ChatClient client = new ChatClient(new ChatClient.Listener() {
+        })) {
 
-        assertThrows(IllegalArgumentException.class, () -> client.connect("", 5001, "Alice"));
-        assertThrows(IllegalArgumentException.class, () -> client.connect("localhost", 0, "Alice"));
-        assertThrows(IllegalArgumentException.class, () -> client.connect("localhost", 5001, "bad name"));
-        assertThrows(IllegalStateException.class, () -> client.sendMessage("hello"));
+            assertThrows(IllegalArgumentException.class, () -> client.connect("", 5001, "Alice"));
+            assertThrows(IllegalArgumentException.class, () -> client.connect("localhost", 0, "Alice"));
+            assertThrows(IllegalArgumentException.class, () -> client.connect("localhost", 5001, "bad name"));
+            assertThrows(IllegalStateException.class, () -> client.sendMessage("hello"));
+        }
     }
 
     @Test
@@ -45,11 +46,12 @@ class ChatClientTest {
         try (ServerSocket temporary = new ServerSocket(0)) {
             unusedPort = temporary.getLocalPort();
         }
-        ChatClient client = new ChatClient(new ChatClient.Listener() {
-        });
+        try (ChatClient client = new ChatClient(new ChatClient.Listener() {
+        })) {
 
-        assertThrows(IOException.class,
-                () -> client.connect("localhost", unusedPort, "Alice", (int) TimeUnit.SECONDS.toMillis(1)));
-        assertFalse(client.isConnected());
+            assertThrows(IOException.class,
+                    () -> client.connect("localhost", unusedPort, "Alice", (int) TimeUnit.SECONDS.toMillis(1)));
+            assertFalse(client.isConnected());
+        }
     }
 }

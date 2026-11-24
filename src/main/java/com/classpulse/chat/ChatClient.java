@@ -83,10 +83,12 @@ public final class ChatClient implements AutoCloseable {
             newSocket.setSoTimeout(0);
             disconnectReported.set(false);
             connected.set(true);
-            receiverThread = Thread.ofPlatform()
+            Thread newReceiver = Thread.ofPlatform()
                     .name("chat-receiver-" + validUsername)
                     .daemon(true)
-                    .start(this::receiveMessages);
+                    .unstarted(this::receiveMessages);
+            receiverThread = newReceiver;
+            newReceiver.start();
             listener.onConnected(validUsername);
         } catch (IOException | RuntimeException exception) {
             resetConnection(newSocket);
@@ -131,7 +133,9 @@ public final class ChatClient implements AutoCloseable {
                 disconnectReason = "Disconnected";
             }
         } finally {
-            disconnectInternal(disconnectReason, cause, false);
+            if (Thread.currentThread() == receiverThread) {
+                disconnectInternal(disconnectReason, cause, false);
+            }
         }
     }
 
@@ -171,6 +175,7 @@ public final class ChatClient implements AutoCloseable {
 
     private void disconnectInternal(String reason, Throwable cause, boolean sendQuit) {
         boolean wasConnected = connected.getAndSet(false);
+        Thread activeReceiver = receiverThread;
         if (sendQuit && wasConnected) {
             try {
                 writeLine(ChatProtocol.QUIT);
@@ -179,6 +184,9 @@ public final class ChatClient implements AutoCloseable {
             }
         }
         resetConnection(socket);
+        if (activeReceiver != null && activeReceiver != Thread.currentThread()) {
+            activeReceiver.interrupt();
+        }
         if (wasConnected && disconnectReported.compareAndSet(false, true)) {
             listener.onDisconnected(reason);
             if (cause != null) {

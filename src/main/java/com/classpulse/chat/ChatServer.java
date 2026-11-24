@@ -57,21 +57,31 @@ public final class ChatServer implements AutoCloseable {
         }
 
         ServerSocket socket = new ServerSocket();
+        ExecutorService newAcceptExecutor = null;
+        ExecutorService newClientExecutor = null;
         try {
             socket.setReuseAddress(true);
             socket.bind(new InetSocketAddress(requestedPort));
-        } catch (IOException exception) {
+            newAcceptExecutor = Executors.newSingleThreadExecutor(
+                    Thread.ofPlatform().name("chat-acceptor").daemon(true).factory());
+            newClientExecutor = Executors.newCachedThreadPool(
+                    Thread.ofPlatform().name("chat-client-", 0).daemon(true).factory());
+
+            serverSocket = socket;
+            acceptExecutor = newAcceptExecutor;
+            clientExecutor = newClientExecutor;
+            running.set(true);
+            acceptExecutor.execute(this::acceptClients);
+        } catch (IOException | RuntimeException exception) {
+            running.set(false);
             closeQuietly(socket);
+            shutdownExecutor(newAcceptExecutor);
+            shutdownExecutor(newClientExecutor);
+            serverSocket = null;
+            acceptExecutor = null;
+            clientExecutor = null;
             throw exception;
         }
-
-        serverSocket = socket;
-        acceptExecutor = Executors.newSingleThreadExecutor(
-                Thread.ofPlatform().name("chat-acceptor").daemon(true).factory());
-        clientExecutor = Executors.newCachedThreadPool(
-                Thread.ofPlatform().name("chat-client-", 0).daemon(true).factory());
-        running.set(true);
-        acceptExecutor.execute(this::acceptClients);
     }
 
     public boolean isRunning() {
@@ -219,6 +229,8 @@ public final class ChatServer implements AutoCloseable {
         shutdownExecutor(acceptExecutor);
         shutdownExecutor(clientExecutor);
         serverSocket = null;
+        acceptExecutor = null;
+        clientExecutor = null;
     }
 
     private static void shutdownExecutor(ExecutorService executor) {
@@ -258,18 +270,15 @@ public final class ChatServer implements AutoCloseable {
             return;
         }
 
-        ChatServer server = new ChatServer(port);
-        Runtime.getRuntime().addShutdownHook(new Thread(server::stop, "chat-shutdown"));
-        try {
+        try (ChatServer server = new ChatServer(port)) {
+            Runtime.getRuntime().addShutdownHook(new Thread(server::stop, "chat-shutdown"));
             server.start();
             System.out.println("ClassPulse chat server listening on TCP port " + server.getPort());
             Thread.currentThread().join();
         } catch (IOException exception) {
             System.err.println("Unable to start chat server: " + exception.getMessage());
-            server.stop();
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            server.stop();
         }
     }
 
