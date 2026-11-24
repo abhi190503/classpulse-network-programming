@@ -90,11 +90,11 @@ class SecureFeedbackClientTest {
     void sendsUtf8ThroughVerifiedTlsAndClosesTheConnection(String protocol) throws Exception {
         String feedback = "Clear explanation. \u0dc3\u0dca\u0dad\u0dd4\u0dad\u0dd2\u0dba\u0dd2!";
         AtomicReference<String> received = new AtomicReference<>();
-        try (TlsPeer peer = new TlsPeer(protocol, socket -> {
+        try (TlsPeer peer = new TlsPeer(protocol, (socket, reader) -> {
             socket.startHandshake();
-            received.set(readFeedback(socket));
+            received.set(reader.readLine());
             writeReply(socket, (OK + "\n").getBytes(StandardCharsets.UTF_8));
-            assertEquals(-1, socket.getInputStream().read(), "Client must close after one response");
+            assertEquals(-1, reader.read(), "Client must close after one response");
         })) {
             var result = client(peer).sendFeedback(feedback);
             assertEquals(OK, result.response());
@@ -133,9 +133,9 @@ class SecureFeedbackClientTest {
         String feedback = "Standalone client feedback. \u0dc3\u0dca\u0dad\u0dd4\u0dad\u0dd2\u0dba\u0dd2!";
         AtomicReference<String> received = new AtomicReference<>();
         // A fresh JVM may spend several seconds initializing its secure random source.
-        try (TlsPeer peer = new TlsPeer("TLSv1.3", 30_000, socket -> {
+        try (TlsPeer peer = new TlsPeer("TLSv1.3", 30_000, (socket, reader) -> {
             socket.startHandshake();
-            received.set(readFeedback(socket));
+            received.set(reader.readLine());
             writeReply(socket, (OK + "\n").getBytes(StandardCharsets.UTF_8));
         })) {
             String executable = System.getProperty("os.name").startsWith("Windows") ? "java.exe" : "java";
@@ -224,10 +224,10 @@ class SecureFeedbackClientTest {
 
     @Test
     void rejectsAnExpiredCertificateEvenWhenDirectlyPinnedInTheTruststore() throws Exception {
-        try (TlsPeer peer = new TlsPeer(expiredServerContext, "TLSv1.2", socket -> {
+        try (TlsPeer peer = new TlsPeer(expiredServerContext, "TLSv1.2", (socket, reader) -> {
             try {
                 socket.startHandshake();
-                assertEquals(-1, socket.getInputStream().read(), "Expired peers must never receive feedback");
+                assertEquals(-1, reader.read(), "Expired peers must never receive feedback");
             } catch (SSLException | SocketException expected) {
                 // The provider may reject expiry during the handshake or the client may close afterward.
             }
@@ -260,10 +260,10 @@ class SecureFeedbackClientTest {
 
     @Test
     void timesOutWaitingForAReplyAndClosesTheSocket() throws Exception {
-        try (TlsPeer peer = new TlsPeer("TLSv1.3", socket -> {
+        try (TlsPeer peer = new TlsPeer("TLSv1.3", (socket, reader) -> {
             socket.startHandshake();
-            assertEquals("Valid feedback.", readFeedback(socket));
-            assertEquals(-1, socket.getInputStream().read(), "Timed-out client must close its socket");
+            assertEquals("Valid feedback.", reader.readLine());
+            assertEquals(-1, reader.read(), "Timed-out client must close its socket");
         })) {
             var client = new SecureFeedbackClient(trustedContext, "localhost", peer.port(), CLIENT_TIMEOUT_MILLIS);
             assertThrows(SocketTimeoutException.class, () -> client.sendFeedback("Valid feedback."));
@@ -274,7 +274,7 @@ class SecureFeedbackClientTest {
     @Test
     void timesOutWhenThePeerNeverCompletesTheHandshake() throws Exception {
         CountDownLatch releasePeer = new CountDownLatch(1);
-        try (TlsPeer peer = new TlsPeer("TLSv1.3", socket ->
+        try (TlsPeer peer = new TlsPeer("TLSv1.3", (socket, reader) ->
                 assertTrue(releasePeer.await(5, TimeUnit.SECONDS)))) {
             try {
                 var client = new SecureFeedbackClient(trustedContext, "localhost", peer.port(), CLIENT_TIMEOUT_MILLIS);
@@ -332,19 +332,15 @@ class SecureFeedbackClientTest {
     }
 
     private static TlsPeer replyingPeer(byte[] response) throws IOException {
-        return new TlsPeer("TLSv1.3", socket -> {
+        return new TlsPeer("TLSv1.3", (socket, reader) -> {
             socket.startHandshake();
-            readFeedback(socket);
+            reader.readLine();
             writeReply(socket, response);
         });
     }
 
     private static TlsPeer rejectingHandshakePeer() throws IOException {
-        return new TlsPeer("TLSv1.2", socket -> assertThrows(IOException.class, socket::startHandshake));
-    }
-
-    private static String readFeedback(SSLSocket socket) throws IOException {
-        return new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8)).readLine();
+        return new TlsPeer("TLSv1.2", (socket, reader) -> assertThrows(IOException.class, socket::startHandshake));
     }
 
     private static void writeReply(SSLSocket socket, byte[] response) throws IOException {
@@ -354,7 +350,7 @@ class SecureFeedbackClientTest {
 
     @FunctionalInterface
     private interface PeerAction {
-        void run(SSLSocket socket) throws Exception;
+        void run(SSLSocket socket, BufferedReader reader) throws Exception;
     }
 
     /** A single real TLS peer; fixture failures are propagated through its Future. */
@@ -380,9 +376,11 @@ class SecureFeedbackClientTest {
             listener.setEnabledProtocols(new String[]{protocol});
             listener.setSoTimeout(acceptTimeoutMillis);
             serving = executor.submit(() -> {
-                try (SSLSocket socket = (SSLSocket) listener.accept()) {
+                try (SSLSocket socket = (SSLSocket) listener.accept();
+                     BufferedReader reader = new BufferedReader(
+                             new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8))) {
                     socket.setSoTimeout(5_000);
-                    action.run(socket);
+                    action.run(socket, reader);
                 }
                 return null;
             });
