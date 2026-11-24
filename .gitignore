@@ -48,3 +48,18 @@ buildNumber.properties
 .DS_Store
 Thumbs.db
 
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# Local TLS keystores, private keys, and protected passwords
+.classpulse-tls/
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.key
+*.pem
+*.dpapi
+
