@@ -40,6 +40,8 @@ public final class QuizUI extends JPanel implements QuizEventListener {
     private static final Color CARD_BG = Color.WHITE;
     private static final Color CORRECT_COLOR = new Color(34, 139, 34);
     private static final Color INCORRECT_COLOR = new Color(178, 34, 34);
+    private static final Color OPTION_NORMAL_COLOR = new Color(30, 41, 59);
+    private static final Color OPTION_SELECTED_COLOR = new Color(0, 85, 185);
 
     private final JTextField hostField = new JTextField(QuizClient.DEFAULT_HOST, 10);
     private final JTextField portField = new JTextField(String.valueOf(QuizClient.DEFAULT_PORT), 5);
@@ -103,6 +105,9 @@ public final class QuizUI extends JPanel implements QuizEventListener {
         panel.add(connectButton);
 
         disconnectButton.setEnabled(false);
+        disconnectButton.setBackground(new Color(230, 235, 240));
+        disconnectButton.setForeground(new Color(130, 140, 150));
+        disconnectButton.setFocusPainted(false);
         panel.add(disconnectButton);
 
         return panel;
@@ -144,10 +149,8 @@ public final class QuizUI extends JPanel implements QuizEventListener {
         JPanel submitPanel = new JPanel(new BorderLayout(6, 6));
         submitPanel.setOpaque(false);
 
-        submitButton.setBackground(HEADER_COLOR);
-        submitButton.setForeground(Color.WHITE);
         submitButton.setFocusPainted(false);
-        submitButton.setEnabled(false);
+        updateSubmitButtonState(false);
 
         feedbackLabel.setFont(new Font("Segoe UI", Font.BOLD, 12));
         feedbackLabel.setHorizontalAlignment(JLabel.CENTER);
@@ -250,6 +253,8 @@ public final class QuizUI extends JPanel implements QuizEventListener {
             } catch (Exception ex) {
                 SwingUtilities.invokeLater(() -> {
                     connectButton.setEnabled(true);
+                    connectButton.setBackground(ACCENT_COLOR);
+                    connectButton.setForeground(Color.WHITE);
                     statusLabel.setText("Status: Connection failed (" + ex.getMessage() + ")");
                     JOptionPane.showMessageDialog(QuizUI.this, "Connection failed: " + ex.getMessage(), "Connection Error", JOptionPane.ERROR_MESSAGE);
                 });
@@ -286,9 +291,15 @@ public final class QuizUI extends JPanel implements QuizEventListener {
         }
 
         final int chosenOpt = selectedIndex;
-        submitButton.setEnabled(false);
+        updateSubmitButtonState(false);
         for (JRadioButton rb : optionRadioButtons) {
             rb.setEnabled(false);
+            if (rb.isSelected()) {
+                rb.setFont(new Font("Segoe UI", Font.BOLD, 13));
+                rb.setForeground(OPTION_SELECTED_COLOR);
+            } else {
+                rb.setForeground(new Color(120, 130, 140));
+            }
         }
         feedbackLabel.setText("Submitting answer...");
         feedbackLabel.setForeground(HEADER_COLOR);
@@ -315,10 +326,33 @@ public final class QuizUI extends JPanel implements QuizEventListener {
         optionsGroup.clearSelection();
         optionsPanel.removeAll();
         optionRadioButtons.clear();
-        submitButton.setEnabled(false);
+        updateSubmitButtonState(false);
         feedbackLabel.setText(" ");
         optionsPanel.revalidate();
         optionsPanel.repaint();
+    }
+
+    private void updateSubmitButtonState(boolean enabled) {
+        submitButton.setEnabled(enabled);
+        if (enabled) {
+            submitButton.setBackground(ACCENT_COLOR);
+            submitButton.setForeground(Color.WHITE);
+        } else {
+            submitButton.setBackground(new Color(230, 235, 240));
+            submitButton.setForeground(new Color(130, 140, 150));
+        }
+    }
+
+    private void updateRadioSelectionColors() {
+        for (JRadioButton rb : optionRadioButtons) {
+            if (rb.isSelected()) {
+                rb.setFont(new Font("Segoe UI", Font.BOLD, 13));
+                rb.setForeground(OPTION_SELECTED_COLOR);
+            } else {
+                rb.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+                rb.setForeground(OPTION_NORMAL_COLOR);
+            }
+        }
     }
 
     // ==========================================
@@ -329,7 +363,13 @@ public final class QuizUI extends JPanel implements QuizEventListener {
     public void onConnected(String host, int port) {
         SwingUtilities.invokeLater(() -> {
             connectButton.setEnabled(false);
+            connectButton.setBackground(new Color(230, 235, 240));
+            connectButton.setForeground(new Color(130, 140, 150));
+
             disconnectButton.setEnabled(true);
+            disconnectButton.setBackground(new Color(178, 34, 34));
+            disconnectButton.setForeground(Color.WHITE);
+
             hostField.setEditable(false);
             portField.setEditable(false);
             usernameField.setEditable(false);
@@ -363,14 +403,18 @@ public final class QuizUI extends JPanel implements QuizEventListener {
                 JRadioButton rb = new JRadioButton(optText);
                 rb.setOpaque(false);
                 rb.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+                rb.setForeground(OPTION_NORMAL_COLOR);
                 optionsGroup.add(rb);
                 optionRadioButtons.add(rb);
                 optionsPanel.add(rb);
 
-                rb.addActionListener(e -> submitButton.setEnabled(true));
+                rb.addActionListener(e -> {
+                    updateSubmitButtonState(true);
+                    updateRadioSelectionColors();
+                });
             }
 
-            submitButton.setEnabled(false);
+            updateSubmitButtonState(false);
             feedbackLabel.setText("Select an option and click Submit Answer.");
             feedbackLabel.setForeground(HEADER_COLOR);
 
@@ -441,7 +485,13 @@ public final class QuizUI extends JPanel implements QuizEventListener {
     public void onDisconnected(String reason) {
         SwingUtilities.invokeLater(() -> {
             connectButton.setEnabled(true);
+            connectButton.setBackground(ACCENT_COLOR);
+            connectButton.setForeground(Color.WHITE);
+
             disconnectButton.setEnabled(false);
+            disconnectButton.setBackground(new Color(230, 235, 240));
+            disconnectButton.setForeground(new Color(130, 140, 150));
+
             hostField.setEditable(true);
             portField.setEditable(true);
             usernameField.setEditable(true);
