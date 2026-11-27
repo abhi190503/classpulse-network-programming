@@ -4,6 +4,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
@@ -259,7 +260,7 @@ class SecureFeedbackServerTest {
         }
     }
 
-    @Test
+    @RepeatedTest(3)
     void closeUnblocksAnActiveClientAndReleasesItsSocket() throws Exception {
         try (SSLSocket client = connect(trustedClientContext, "localhost", "TLSv1.3")) {
             server.close();
