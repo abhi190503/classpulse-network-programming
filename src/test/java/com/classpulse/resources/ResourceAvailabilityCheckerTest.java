@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
+import java.net.URI;
 import java.net.URL;
 import java.time.Duration;
 import java.util.concurrent.ExecutorService;
@@ -69,7 +70,8 @@ class ResourceAvailabilityCheckerTest {
             unusedPort = socket.getLocalPort();
         }
 
-        ResourceAvailability result = checker.check(new URL("http://127.0.0.1:" + unusedPort + "/"));
+        ResourceAvailability result = checker.check(
+                URI.create("http://127.0.0.1:" + unusedPort + "/").toURL());
 
         assertEquals(AvailabilityKind.CONNECTION_FAILURE, result.kind());
         assertNull(result.statusCode());
@@ -119,7 +121,7 @@ class ResourceAvailabilityCheckerTest {
         }
 
         URL url(String path) throws IOException {
-            return new URL("http", "127.0.0.1", server.getAddress().getPort(), path);
+            return URI.create("http://127.0.0.1:" + server.getAddress().getPort() + path).toURL();
         }
 
         @Override

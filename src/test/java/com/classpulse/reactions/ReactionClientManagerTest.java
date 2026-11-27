@@ -6,8 +6,6 @@ import org.junit.jupiter.api.Test;
 
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -27,6 +25,15 @@ class ReactionClientManagerTest {
         if (clientB != null) {
             clientB.stop();
         }
+    }
+
+    @Test
+    @DisplayName("Scheduler intervals must be positive and usable")
+    void testInvalidSchedulerIntervalsRejected() {
+        assertThrows(IllegalArgumentException.class, () ->
+                new ReactionClientManager("clientA", "Alice", 0, null, 0, 0, 1000));
+        assertThrows(IllegalArgumentException.class, () ->
+                new ReactionClientManager("clientA", "Alice", 0, null, 0, 1000, 1));
     }
 
     @Test

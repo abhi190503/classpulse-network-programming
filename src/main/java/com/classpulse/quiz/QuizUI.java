@@ -69,7 +69,6 @@ public final class QuizUI extends JPanel implements QuizEventListener {
 
     private volatile QuizClient client;
     private volatile QuizQuestion currentQuestion;
-    private volatile int currentTotalQuestions = 0;
 
     public QuizUI() {
         setLayout(new BorderLayout(10, 10));
@@ -262,7 +261,8 @@ public final class QuizUI extends JPanel implements QuizEventListener {
         }, "quiz-ui-connector").start();
     }
 
-    private void disconnectFromServer() {
+    /** Disconnects this client without blocking the Swing event dispatch thread. */
+    public void disconnectFromServer() {
         disconnectButton.setEnabled(false);
         // Offload network quit from EDT
         new Thread(() -> {
@@ -380,7 +380,6 @@ public final class QuizUI extends JPanel implements QuizEventListener {
     @Override
     public void onWelcome(String username, int totalQuestions) {
         SwingUtilities.invokeLater(() -> {
-            this.currentTotalQuestions = totalQuestions;
             statusLabel.setText("Status: Welcome " + username + "! (" + totalQuestions + " questions total)");
             systemLogArea.append("Joined quiz session. Total questions: " + totalQuestions + "\n");
         });
@@ -390,8 +389,6 @@ public final class QuizUI extends JPanel implements QuizEventListener {
     public void onQuestion(QuizQuestion question, int totalQuestions) {
         SwingUtilities.invokeLater(() -> {
             this.currentQuestion = question;
-            this.currentTotalQuestions = totalQuestions;
-
             progressLabel.setText("Question #" + question.getId() + " of " + totalQuestions);
             questionTextArea.setText(question.getQuestionText());
 

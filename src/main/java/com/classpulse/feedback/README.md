@@ -94,23 +94,35 @@ It creates these files:
 
 | File | Purpose |
 |---|---|
-| `feedback-server.p12` | Server PKCS12 keystore: private key and certificate, alias `feedback-server` (`PrivateKeyEntry`). Keep on the server. |
-| `feedback-server.crt` | PEM public certificate, suitable for importing into a client truststore. |
-| `feedback-client-truststore.p12` | Client PKCS12 truststore containing only that public certificate (`trustedCertEntry`). |
+| `feedback-server.p12` | Server PKCS12 keystore: private key and CA-signed certificate chain, alias `feedback-server` (`PrivateKeyEntry`). Keep on the server. |
+| `feedback-server.crt` | PEM public server certificate for inspection. |
+| `feedback-ca.crt` | PEM public development CA certificate. It contains no private key. |
+| `feedback-client-truststore.p12` | Client PKCS12 truststore containing only the public development CA certificate (`trustedCertEntry`). |
 | `server-password.dpapi` | Windows-encrypted random server keystore password. |
 | `client-password.dpapi` | Windows-encrypted independent random client truststore password. |
 
-The identity uses RSA 3072, SHA256withRSA, a self-signed certificate valid for
-365 days, server-authentication usage, and SANs `DNS:localhost` and `IP:127.0.0.1`.
+The script creates an RSA 3072, SHA256withRSA development CA with a path length
+of zero, then uses it to sign a separate server certificate valid for 365 days.
+The leaf has server-authentication usage and SANs `DNS:localhost` and
+`IP:127.0.0.1`; the CA has only certificate-signing and CRL-signing usage.
 The server's private-key password equals its keystore password, as required by
 the Java loader. The client truststore has a different password.
 
-The setup helper runs three keytool operations: `-genkeypair` creates the private
-identity, `-exportcert -rfc` exports its public certificate, and `-importcert`
-adds that certificate to the dedicated client truststore. All keytool passwords
+The setup helper generates the CA and signed server identity, exports both public
+certificates, imports only the CA into the dedicated client truststore, and then
+removes the CA private key from the server store while retaining the certificate
+chain. All keytool passwords
 use `-storepass:env`/`-keypass:env` and temporary process environment variables,
 which the helper restores afterward. No passwords are embedded in the scripts
 or printed. It does not alter Java's shared `cacerts` truststore.
+
+Some antivirus products intercept TLS, including loopback connections, and replace
+the server certificate. ClassPulse deliberately rejects a substituted certificate.
+If Avast Web Guard intercepts the local connection, add `127.0.0.1` (without a
+scheme, port, or path) as a Website/Domain exception before running the TLS tests
+or demonstration. Avast displays the resulting HTTP and HTTPS loopback patterns.
+Do not import the Avast interception root into the ClassPulse truststore and do not
+disable certificate or hostname validation.
 
 Windows DPAPI encrypts the saved passwords for **the same Windows user on the
 same computer**. These files are not portable password backups. PowerShell
@@ -266,7 +278,7 @@ java -cp target/classes com.classpulse.feedback.SecureFeedbackClient localhost 5
 `sendFeedback()` validates the text, connects, enables TLS 1.2/1.3 and HTTPS
 endpoint identification, and explicitly completes `startHandshake()` before
 writing any feedback. The presented certificate's validity dates are also
-checked before sending, including directly trusted self-signed certificates.
+checked before sending, including the CA-signed development certificate.
 The underlying TCP socket supplies a connection timeout and is wrapped in an
 `SSLSocket` using the requested hostname; all feedback goes through that TLS socket.
 Endpoint identification verifies the hostname; it does

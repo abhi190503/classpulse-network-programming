@@ -211,7 +211,7 @@ public final class QuizServer implements AutoCloseable {
 
     private void handleAnswerCommand(ClientConnection connection, String payload) {
         String[] parts = payload.split("\t");
-        if (parts.length < 2) {
+        if (parts.length != 2) {
             connection.send(QuizProtocol.formatError("Invalid ANSWER syntax. Expected: ANSWER<TAB>questionId<TAB>selectedOptionIndex"));
             return;
         }
@@ -231,6 +231,12 @@ public final class QuizServer implements AutoCloseable {
             return;
         }
 
+        QuizQuestion question = questions.get(questionId - 1);
+        if (selectedOption < 0 || selectedOption >= question.getOptions().size()) {
+            connection.send(QuizProtocol.formatError("Selected option index out of range: " + selectedOption));
+            return;
+        }
+
         String username = connection.username;
 
         // Idempotent and thread-safe submission check:
@@ -243,7 +249,6 @@ public final class QuizServer implements AutoCloseable {
             return;
         }
 
-        QuizQuestion question = questions.get(questionId - 1);
         boolean isCorrect = question.isCorrect(selectedOption);
 
         int earnedPoints = isCorrect ? POINTS_PER_CORRECT_ANSWER : 0;

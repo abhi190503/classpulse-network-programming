@@ -2,7 +2,7 @@ package com.classpulse.resources;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.net.URL;
+import java.net.URI;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
@@ -19,7 +19,7 @@ class ResourceResultFormatterTest {
     @Test
     void formatsHttpResponsesAndOptionalUrlComponents() throws Exception {
         UrlDetails details = new UrlDetails(
-                "http://example.test", new java.net.URI("http://example.test"), new URL("http://example.test"),
+                "http://example.test", new URI("http://example.test"), new URI("http://example.test").toURL(),
                 "http", "example.test", -1, 80, null, null, null);
         ResourceAvailability availability = new ResourceAvailability(
                 details.url(), "HEAD", 404, "Not Found", AvailabilityKind.CLIENT_ERROR,

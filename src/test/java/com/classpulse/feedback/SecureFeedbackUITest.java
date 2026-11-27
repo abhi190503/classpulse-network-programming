@@ -15,17 +15,12 @@ import javax.swing.SwingUtilities;
 import java.beans.PropertyChangeListener;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.io.PrintStream;
 import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.KeyStore;
 import java.util.Arrays;
-import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -400,40 +395,11 @@ class SecureFeedbackUITest {
     }
 
     private static Path generateKeyStore(String alias) throws Exception {
-        Path store = certificateDirectory.resolve(alias + ".p12");
-        Path log = certificateDirectory.resolve(alias + "-keytool.log");
-        String executable = System.getProperty("os.name").startsWith("Windows") ? "keytool.exe" : "keytool";
-        List<String> command = List.of(
-                Path.of(System.getProperty("java.home"), "bin", executable).toString(),
-                "-genkeypair", "-alias", alias, "-keyalg", "RSA", "-keysize", "2048", "-validity", "30",
-                "-dname", "CN=localhost", "-ext", "SAN=dns:localhost", "-ext", "EKU=serverAuth",
-                "-storetype", "PKCS12", "-keystore", store.toString(),
-                "-storepass:env", "CLASSPULSE_UI_TEST_PASSWORD", "-keypass:env", "CLASSPULSE_UI_TEST_PASSWORD"
-        );
-        ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile());
-        builder.environment().put("CLASSPULSE_UI_TEST_PASSWORD", new String(password));
-        Process process = builder.start();
-        if (!process.waitFor(30, TimeUnit.SECONDS)) {
-            process.destroyForcibly();
-            assertTrue(process.waitFor(5, TimeUnit.SECONDS));
-            throw new IOException("keytool timed out creating temporary UI test certificates");
-        }
-        assertEquals(0, process.exitValue(), () -> "keytool failed; see temporary log " + log);
-        return store;
+        return TlsTestMaterial.generateServerKeyStore(
+                certificateDirectory, password, alias, false, false);
     }
 
     private static Path exportTrustStore(Path identityPath, String alias) throws Exception {
-        KeyStore identity = KeyStore.getInstance("PKCS12");
-        try (InputStream input = Files.newInputStream(identityPath)) {
-            identity.load(input, password);
-        }
-        KeyStore trust = KeyStore.getInstance("PKCS12");
-        trust.load(null, null);
-        trust.setCertificateEntry(alias, identity.getCertificate(alias));
-        Path destination = certificateDirectory.resolve(alias + "-truststore.p12");
-        try (OutputStream output = Files.newOutputStream(destination)) {
-            trust.store(output, password);
-        }
-        return destination;
+        return TlsTestMaterial.exportCaTrustStore(certificateDirectory, identityPath, alias, password);
     }
 }

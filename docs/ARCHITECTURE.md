@@ -76,3 +76,21 @@ To ensure five team members can develop, test, and merge their work without bloc
 - **Automated CI Verification:** Every Pull Request targeting `main` automatically runs the `build` GitHub Actions workflow (`mvn -B clean test` on Java 21).
 - **Peer Review:** At least one approving review from a teammate is required before merging into `main`.
 - **Single-Module Scope:** Keep each Pull Request focused on a single module so reviews are clear and merge conflicts are prevented.
+
+---
+
+## 6. Unified Launcher Lifecycle
+
+`com.classpulse.launcher.ClassPulseApp` is the canonical Swing entry point. The launcher
+opens the modules through their existing public UI and server APIs:
+
+- Chat and Quiz expose explicit launcher-owned server start/stop controls plus repeatable
+  client-window actions.
+- Reactions opens independent peer windows; each window owns and closes its UDP socket.
+- Resources opens its outbound URL/DNS/HTTP analyzer and does not create a port 5004 listener.
+- Feedback starts a real `SSLServerSocket` only when the required keystore environment is
+  available, while its client continues to use the dedicated certificate truststore.
+
+Potentially blocking server and network setup stays off the Swing event dispatch thread.
+The launcher reuses an already-running server it owns, reports port binding failures, and
+closes owned servers when the dashboard exits. Standalone module commands remain supported.
