@@ -88,11 +88,24 @@ matching server and confirm the host/port. UDP peers must use distinct local por
 computer. DNS/HTTP checks require outbound network access. TLS failures require the matching
 truststore, an unexpired certificate, and a hostname present in its Subject Alternative Name.
 
-On the Windows Temurin 21.0.12 runtime used during CP-06 integration, the temporary
-Feedback test certificates can fail JSSE socket validation with `PKIX path building failed`,
-although the same suite has passed in the Ubuntu GitHub Actions environment. Do not work
-around this with a trust-all manager or `jdk.security.allowNonCaAnchor`. Verify the active
-JDK 21 provider/update and run the Feedback suite in CI before changing certificate policy.
+The CP-07 suite verifies temporary CA-signed test certificates on Windows Temurin 21.0.12.1
+using normal JSSE PKIX and HTTPS hostname validation. If a local handshake fails, verify the
+active JDK, truststore path/password, certificate validity, and Subject Alternative Name.
+Do not work around a failure with a trust-all manager or `jdk.security.allowNonCaAnchor`.
+
+## CP-07 Final Verification
+
+The final automated suite includes real localhost sockets for all five modules, including a
+simultaneous five-module scenario with three concurrent quiz participants. Run the complete
+quality gate with:
+
+```bash
+mvn -B clean verify
+```
+
+See [`docs/CP07_VERIFICATION.md`](docs/CP07_VERIFICATION.md) for clean-checkout steps,
+automated coverage, troubleshooting, and the final Windows demonstration checklist. The
+interactive GUI demonstration remains a separate manual acceptance step.
 
 ## Basic Repository Structure
 
