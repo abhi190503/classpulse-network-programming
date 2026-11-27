@@ -277,6 +277,27 @@ class QuizServerTest {
     }
 
     @Test
+    void testInvalidOptionDoesNotConsumeAnswer() throws Exception {
+        try (TestClientSocket client = new TestClientSocket(port)) {
+            client.sendLine("JOIN\tCarefulPlayer");
+            drainUntilQuestion(client, 1);
+
+            QuizQuestion question = server.getQuestions().get(0);
+            client.sendLine("ANSWER\t1\t" + question.getOptions().size());
+
+            String error = client.readLine();
+            assertNotNull(error);
+            assertTrue(error.startsWith("ERROR\tSelected option index out of range"));
+
+            client.sendLine("ANSWER\t1\t" + question.getCorrectOptionIndex());
+            String result = drainUntilResult(client, 1);
+            assertNotNull(result);
+            assertTrue(result.contains("CORRECT"));
+            assertEquals(QuizServer.POINTS_PER_CORRECT_ANSWER, server.getScore("CarefulPlayer"));
+        }
+    }
+
+    @Test
     void testDuplicateUsernameRejection() throws Exception {
         try (TestClientSocket c1 = new TestClientSocket(port);
              TestClientSocket c2 = new TestClientSocket(port)) {

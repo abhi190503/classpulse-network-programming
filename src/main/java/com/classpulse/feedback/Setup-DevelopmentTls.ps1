@@ -39,10 +39,12 @@ param(
 
     $serverStore = Join-Path $TlsDirectory 'feedback-server.p12'
     $certificate = Join-Path $TlsDirectory 'feedback-server.crt'
+    $caCertificate = Join-Path $TlsDirectory 'feedback-ca.crt'
     $clientStore = Join-Path $TlsDirectory 'feedback-client-truststore.p12'
     $serverPasswordFile = Join-Path $TlsDirectory 'server-password.dpapi'
     $clientPasswordFile = Join-Path $TlsDirectory 'client-password.dpapi'
-    $expectedFiles = @($serverStore, $certificate, $clientStore, $serverPasswordFile, $clientPasswordFile)
+    $expectedFiles = @($serverStore, $certificate, $caCertificate, $clientStore,
+        $serverPasswordFile, $clientPasswordFile)
     $existingFiles = @($expectedFiles | Where-Object { Test-Path -LiteralPath $_ })
     if ($existingFiles.Count -eq $expectedFiles.Count) {
         Write-Host "TLS setup already exists at $TlsDirectory; no files were changed."
@@ -99,27 +101,46 @@ param(
         $env:CLASSPULSE_SETUP_SERVER_PASSWORD = [Net.NetworkCredential]::new('', $serverPassword).Password
         $env:CLASSPULSE_SETUP_CLIENT_PASSWORD = [Net.NetworkCredential]::new('', $clientPassword).Password
 
+        Invoke-TlsKeytool -KeytoolArguments @('-genkeypair', '-alias', 'classpulse-development-ca', '-keyalg', 'RSA',
+            '-keysize', '3072', '-sigalg', 'SHA256withRSA', '-storetype', 'PKCS12',
+            '-keystore', $serverStore, '-storepass:env', 'CLASSPULSE_SETUP_SERVER_PASSWORD',
+            '-keypass:env', 'CLASSPULSE_SETUP_SERVER_PASSWORD', '-validity', '3650',
+            '-dname', 'CN=ClassPulse Development CA, OU=ClassPulse, O=Development',
+            '-ext', 'BC=ca:true,pathlen:0', '-ext', 'KU=keyCertSign,cRLSign', '-noprompt')
+
         Invoke-TlsKeytool -KeytoolArguments @('-genkeypair', '-alias', 'feedback-server', '-keyalg', 'RSA',
             '-keysize', '3072', '-sigalg', 'SHA256withRSA', '-storetype', 'PKCS12',
             '-keystore', $serverStore, '-storepass:env', 'CLASSPULSE_SETUP_SERVER_PASSWORD',
             '-keypass:env', 'CLASSPULSE_SETUP_SERVER_PASSWORD', '-validity', '365',
             '-dname', 'CN=localhost, OU=ClassPulse, O=Development',
+            '-signer', 'classpulse-development-ca',
+            '-signerkeypass:env', 'CLASSPULSE_SETUP_SERVER_PASSWORD',
             '-ext', 'SAN=dns:localhost,ip:127.0.0.1', '-ext', 'EKU=serverAuth',
-            '-ext', 'KU=digitalSignature,keyEncipherment', '-ext', 'BC=ca:false')
+            '-ext', 'KU=digitalSignature,keyEncipherment', '-ext', 'BC=ca:false', '-noprompt')
 
         Invoke-TlsKeytool -KeytoolArguments @('-exportcert', '-rfc', '-alias', 'feedback-server',
             '-storetype', 'PKCS12', '-keystore', $serverStore,
             '-storepass:env', 'CLASSPULSE_SETUP_SERVER_PASSWORD', '-file', $certificate)
 
-        # This certificate was just exported from our own freshly generated identity.
-        Invoke-TlsKeytool -KeytoolArguments @('-importcert', '-noprompt', '-alias', 'feedback-server',
+        Invoke-TlsKeytool -KeytoolArguments @('-exportcert', '-rfc', '-alias', 'classpulse-development-ca',
+            '-storetype', 'PKCS12', '-keystore', $serverStore,
+            '-storepass:env', 'CLASSPULSE_SETUP_SERVER_PASSWORD', '-file', $caCertificate)
+
+        # Trust only the freshly generated CA certificate, never the server's private identity.
+        Invoke-TlsKeytool -KeytoolArguments @('-importcert', '-noprompt', '-alias', 'classpulse-development-ca',
             '-storetype', 'PKCS12', '-keystore', $clientStore,
-            '-storepass:env', 'CLASSPULSE_SETUP_CLIENT_PASSWORD', '-file', $certificate)
+            '-storepass:env', 'CLASSPULSE_SETUP_CLIENT_PASSWORD', '-file', $caCertificate)
+
+        # The server keeps the signed chain but not the CA private key.
+        Invoke-TlsKeytool -KeytoolArguments @('-delete', '-alias', 'classpulse-development-ca',
+            '-storetype', 'PKCS12', '-keystore', $serverStore,
+            '-storepass:env', 'CLASSPULSE_SETUP_SERVER_PASSWORD')
 
         Write-Host "Development TLS setup created at $TlsDirectory"
-        Write-Host 'Server: feedback-server.p12 (private key and certificate)'
-        Write-Host 'Client: feedback-client-truststore.p12 (public certificate only)'
-        Write-Host 'Public certificate: feedback-server.crt; valid for localhost and 127.0.0.1.'
+        Write-Host 'Server: feedback-server.p12 (server private key and CA-signed certificate chain)'
+        Write-Host 'Client: feedback-client-truststore.p12 (public CA certificate only)'
+        Write-Host 'Public certificates: feedback-server.crt and feedback-ca.crt.'
+        Write-Host 'The server certificate is valid for localhost and 127.0.0.1.'
         Write-Host 'Separate random passwords are saved encrypted with Windows DPAPI; passwords were not printed.'
     } finally {
         [Environment]::SetEnvironmentVariable('CLASSPULSE_SETUP_SERVER_PASSWORD', $previousServerPassword, 'Process')

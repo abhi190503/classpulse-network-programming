@@ -35,7 +35,6 @@ public final class QuizClient implements AutoCloseable {
     private volatile Socket socket;
     private volatile BufferedReader reader;
     private volatile BufferedWriter writer;
-    private volatile Thread listenerThread;
 
     public QuizClient(String host, int port, String username, QuizEventListener listener) {
         this.host = Objects.requireNonNull(host, "Host cannot be null").trim();
@@ -78,7 +77,6 @@ public final class QuizClient implements AutoCloseable {
 
             Thread t = new Thread(this::runReceiveLoop, "quiz-client-" + username);
             t.setDaemon(true);
-            this.listenerThread = t;
             t.start();
 
             listener.onConnected(host, port);

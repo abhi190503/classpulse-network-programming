@@ -17,8 +17,8 @@ public class UdpTransportService {
 
     private final int requestedPort;
     private final InetAddress bindAddress;
-    private DatagramSocket socket;
-    private Thread receiverThread;
+    private volatile DatagramSocket socket;
+    private volatile Thread receiverThread;
     private final AtomicBoolean running = new AtomicBoolean(false);
     private PacketReceiverCallback receiverCallback;
 
@@ -41,14 +41,23 @@ public class UdpTransportService {
         }
         this.receiverCallback = Objects.requireNonNull(callback, "callback cannot be null");
 
-        if (bindAddress != null) {
-            this.socket = new DatagramSocket(new InetSocketAddress(bindAddress, requestedPort));
-        } else {
-            this.socket = new DatagramSocket(requestedPort);
-        }
+        DatagramSocket newSocket = null;
+        try {
+            if (bindAddress != null) {
+                newSocket = new DatagramSocket(new InetSocketAddress(bindAddress, requestedPort));
+            } else {
+                newSocket = new DatagramSocket(requestedPort);
+            }
 
-        // Set socket timeout so receive() periodically unblocks to check running state
-        this.socket.setSoTimeout(1000);
+            // Set socket timeout so receive() periodically unblocks to check running state
+            newSocket.setSoTimeout(1000);
+            this.socket = newSocket;
+        } catch (SocketException e) {
+            if (newSocket != null) {
+                newSocket.close();
+            }
+            throw e;
+        }
         this.running.set(true);
 
         this.receiverThread = new Thread(this::receiveLoop, "UdpTransport-Receiver-" + getLocalPort());
@@ -59,30 +68,33 @@ public class UdpTransportService {
     private void receiveLoop() {
         byte[] buffer = new byte[ReactionConstants.MAX_PACKET_BYTES + 128];
 
-        while (running.get() && socket != null && !socket.isClosed()) {
-            try {
-                DatagramPacket packet = new DatagramPacket(buffer, buffer.length);
-                socket.receive(packet);
+        try {
+            while (running.get() && socket != null && !socket.isClosed()) {
+                try {
+                    DatagramPacket packet = new DatagramPacket(buffer, buffer.length);
+                    socket.receive(packet);
 
-                if (receiverCallback != null) {
-                    InetSocketAddress senderAddress = (InetSocketAddress) packet.getSocketAddress();
-                    byte[] copy = new byte[packet.getLength()];
-                    System.arraycopy(packet.getData(), packet.getOffset(), copy, 0, packet.getLength());
-                    receiverCallback.onPacketReceived(copy, copy.length, senderAddress);
-                }
-            } catch (SocketTimeoutException e) {
-                // Normal timeout to allow checking running flag; continue loop
-            } catch (SocketException e) {
-                if (!running.get() || socket.isClosed()) {
-                    // Normal closure during shutdown
+                    if (receiverCallback != null) {
+                        InetSocketAddress senderAddress = (InetSocketAddress) packet.getSocketAddress();
+                        byte[] copy = new byte[packet.getLength()];
+                        System.arraycopy(packet.getData(), packet.getOffset(), copy, 0, packet.getLength());
+                        receiverCallback.onPacketReceived(copy, copy.length, senderAddress);
+                    }
+                } catch (SocketTimeoutException e) {
+                    // Normal timeout to allow checking running flag; continue loop
+                } catch (SocketException e) {
                     break;
+                } catch (IOException e) {
+                    if (!running.get() || socket.isClosed()) {
+                        break;
+                    }
                 }
-                // Unexpected socket exception
-                break;
-            } catch (IOException e) {
-                if (!running.get() || socket.isClosed()) {
-                    break;
-                }
+            }
+        } finally {
+            running.set(false);
+            DatagramSocket currentSocket = socket;
+            if (currentSocket != null && !currentSocket.isClosed()) {
+                currentSocket.close();
             }
         }
     }
@@ -105,9 +117,7 @@ public class UdpTransportService {
     }
 
     public synchronized void stop() {
-        if (!running.compareAndSet(true, false)) {
-            return;
-        }
+        running.set(false);
 
         if (socket != null && !socket.isClosed()) {
             socket.close();

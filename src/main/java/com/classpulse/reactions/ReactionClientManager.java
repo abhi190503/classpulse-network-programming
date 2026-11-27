@@ -26,7 +26,6 @@ public class ReactionClientManager {
 
     private final String participantId;
     private final String displayName;
-    private final int localPort;
     private final InetAddress bindAddress;
     private final int targetDiscoveryPort;
     private final long heartbeatIntervalMs;
@@ -53,7 +52,12 @@ public class ReactionClientManager {
                                  long participantExpirationMs) {
         this.participantId = ReactionProtocol.validateSenderId(participantId);
         this.displayName = ReactionProtocol.validateDisplayName(displayName);
-        this.localPort = localPort;
+        if (heartbeatIntervalMs <= 0) {
+            throw new IllegalArgumentException("Heartbeat interval must be positive");
+        }
+        if (participantExpirationMs < 2) {
+            throw new IllegalArgumentException("Participant expiration must be at least 2 milliseconds");
+        }
         this.bindAddress = bindAddress;
         this.targetDiscoveryPort = targetDiscoveryPort;
         this.heartbeatIntervalMs = heartbeatIntervalMs;
@@ -77,24 +81,32 @@ public class ReactionClientManager {
         }
 
         transportService.start(this::handleIncomingPacket);
-        active.set(true);
+        try {
+            scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "ReactionManager-Scheduler-" + getBoundPort());
+                t.setDaemon(true);
+                return t;
+            });
+            active.set(true);
 
-        scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "ReactionManager-Scheduler-" + getBoundPort());
-            t.setDaemon(true);
-            return t;
-        });
+            // Broadcast ANNOUNCE to target port (e.g. 5002) and any already known peers
+            announcePresence();
 
-        // Broadcast ANNOUNCE to target port (e.g. 5002) and any already known peers
-        announcePresence();
+            // Schedule periodic heartbeat
+            scheduler.scheduleAtFixedRate(this::sendHeartbeats,
+                    heartbeatIntervalMs, heartbeatIntervalMs, TimeUnit.MILLISECONDS);
 
-        // Schedule periodic heartbeat
-        scheduler.scheduleAtFixedRate(this::sendHeartbeats,
-                heartbeatIntervalMs, heartbeatIntervalMs, TimeUnit.MILLISECONDS);
-
-        // Schedule periodic participant expiration check
-        scheduler.scheduleAtFixedRate(this::checkParticipantTimeouts,
-                participantExpirationMs / 2, participantExpirationMs / 2, TimeUnit.MILLISECONDS);
+            // Schedule periodic participant expiration check
+            scheduler.scheduleAtFixedRate(this::checkParticipantTimeouts,
+                    participantExpirationMs / 2, participantExpirationMs / 2, TimeUnit.MILLISECONDS);
+        } catch (RuntimeException e) {
+            active.set(false);
+            if (scheduler != null) {
+                scheduler.shutdownNow();
+            }
+            transportService.stop();
+            throw e;
+        }
 
         notifyStatus("UDP reaction service started on port " + getBoundPort());
     }
@@ -253,9 +265,10 @@ public class ReactionClientManager {
         }
 
         for (Participant p : timedOut) {
-            participants.remove(p.getParticipantId());
-            for (ReactionEventListener listener : listeners) {
-                listener.onParticipantLeft(p, "Heartbeat timeout (inactive)");
+            if (participants.remove(p.getParticipantId(), p)) {
+                for (ReactionEventListener listener : listeners) {
+                    listener.onParticipantLeft(p, "Heartbeat timeout (inactive)");
+                }
             }
         }
     }

@@ -32,6 +32,7 @@ import java.util.concurrent.TimeUnit;
 public final class VerifyDevelopmentTls {
 
     private static final String ALIAS = "feedback-server";
+    private static final String CA_ALIAS = "classpulse-development-ca";
     private static final String OK = "OK: Feedback received securely.";
 
     private VerifyDevelopmentTls() {
@@ -45,6 +46,7 @@ public final class VerifyDevelopmentTls {
         SSLContext serverContext;
         SSLContext trustedClient;
         X509Certificate certificate;
+        X509Certificate caCertificate;
         try {
             identityPassword = requiredEnvironment("CLASSPULSE_TLS_KEYSTORE_PASSWORD").toCharArray();
             trustPassword = requiredEnvironment("CLASSPULSE_TLS_TRUSTSTORE_PASSWORD").toCharArray();
@@ -60,14 +62,29 @@ public final class VerifyDevelopmentTls {
                 }
             }
             certificate = (X509Certificate) identity.getCertificate(ALIAS);
+            var identityChain = identity.getCertificateChain(ALIAS);
+            if (identityChain == null || identityChain.length != 2
+                    || !(identityChain[1] instanceof X509Certificate chainCa)) {
+                throw new IllegalStateException("The server identity must contain its leaf and development CA chain.");
+            }
+            caCertificate = chainCa;
             certificate.checkValidity();
-            certificate.verify(certificate.getPublicKey());
+            caCertificate.checkValidity();
+            certificate.verify(caCertificate.getPublicKey());
+            caCertificate.verify(caCertificate.getPublicKey());
             if (!(certificate.getPublicKey() instanceof RSAPublicKey rsa) || rsa.getModulus().bitLength() != 3072
                     || !"SHA256withRSA".equalsIgnoreCase(certificate.getSigAlgName())
                     || certificate.getBasicConstraints() != -1
                     || certificate.getExtendedKeyUsage() == null
                     || !certificate.getExtendedKeyUsage().contains("1.3.6.1.5.5.7.3.1")) {
                 throw new IllegalStateException("Expected an RSA 3072 SHA256withRSA server-authentication leaf certificate.");
+            }
+            boolean[] caUsage = caCertificate.getKeyUsage();
+            if (!(caCertificate.getPublicKey() instanceof RSAPublicKey caRsa)
+                    || caRsa.getModulus().bitLength() != 3072
+                    || caCertificate.getBasicConstraints() != 0
+                    || caUsage == null || caUsage.length <= 5 || !caUsage[5]) {
+                throw new IllegalStateException("Expected an RSA 3072 path-length-zero certificate authority.");
             }
             try (var input = Files.newInputStream(identityPath.resolveSibling("feedback-server.crt"))) {
                 if (!certificate.equals(CertificateFactory.getInstance("X.509").generateCertificate(input))) {
@@ -82,8 +99,13 @@ public final class VerifyDevelopmentTls {
                             && "127.0.0.1".equals(name.get(1)))) {
                 throw new IllegalStateException("Certificate SAN must include DNS localhost and IP 127.0.0.1.");
             }
-            if (!trust.isCertificateEntry(ALIAS) || !certificate.equals(trust.getCertificate(ALIAS))) {
-                throw new IllegalStateException("The client truststore certificate must match the server identity.");
+            try (var input = Files.newInputStream(identityPath.resolveSibling("feedback-ca.crt"))) {
+                if (!caCertificate.equals(CertificateFactory.getInstance("X.509").generateCertificate(input))) {
+                    throw new IllegalStateException("The exported CA certificate must match the server chain.");
+                }
+            }
+            if (!trust.isCertificateEntry(CA_ALIAS) || !caCertificate.equals(trust.getCertificate(CA_ALIAS))) {
+                throw new IllegalStateException("The client truststore must contain the server chain's public CA certificate.");
             }
             serverContext = SecureFeedbackServer.createSslContext(identityPath, identityPassword);
             trustedClient = clientContext(trust);
@@ -97,8 +119,8 @@ public final class VerifyDevelopmentTls {
         }
         String fingerprint = HexFormat.ofDelimiter(":").withUpperCase()
                 .formatHex(MessageDigest.getInstance("SHA-256").digest(certificate.getEncoded()));
-        System.out.println("Server store: private key and current self-signed certificate verified.");
-        System.out.println("Client truststore: matching public certificate; no private keys.");
+        System.out.println("Server store: private key and CA-signed certificate chain verified.");
+        System.out.println("Client truststore: matching public CA certificate; no private keys.");
         System.out.println("Certificate SHA-256: " + fingerprint);
         System.out.println("Certificate valid until: " + certificate.getNotAfter().toInstant());
 
