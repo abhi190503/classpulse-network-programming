@@ -262,7 +262,8 @@ public final class QuizUI extends JPanel implements QuizEventListener {
         }, "quiz-ui-connector").start();
     }
 
-    private void disconnectFromServer() {
+    /** Disconnects this client without blocking the Swing event dispatch thread. */
+    public void disconnectFromServer() {
         disconnectButton.setEnabled(false);
         // Offload network quit from EDT
         new Thread(() -> {
