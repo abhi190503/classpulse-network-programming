@@ -58,19 +58,24 @@ class QuizProtocolTest {
     void testLeaderboardFormattingAndParsing() {
         List<QuizLeaderboardEntry> list = List.of(
                 new QuizLeaderboardEntry("Alice", 30, 3, 3),
-                new QuizLeaderboardEntry("Bob", 20, 2, 3),
+                new QuizLeaderboardEntry("Bob", 20, 2, 3, false),
                 new QuizLeaderboardEntry("Charlie", 10, 1, 2)
         );
 
         String formatted = QuizProtocol.formatLeaderboard(list);
-        assertEquals("LEADERBOARD\tAlice:30:3:3;Bob:20:2:3;Charlie:10:1:2", formatted);
+        assertEquals("LEADERBOARD\tAlice:30:3:3:ONLINE;Bob:20:2:3:LEFT;Charlie:10:1:2:ONLINE", formatted);
 
-        List<QuizLeaderboardEntry> parsed = QuizProtocol.parseLeaderboard("Alice:30:3:3;Bob:20:2:3;Charlie:10:1:2");
+        List<QuizLeaderboardEntry> parsed = QuizProtocol.parseLeaderboard(
+                "Alice:30:3:3:ONLINE;Bob:20:2:3:LEFT;Charlie:10:1:2:ONLINE");
         assertEquals(3, parsed.size());
         assertEquals("Alice", parsed.get(0).getUsername());
         assertEquals(30, parsed.get(0).getScore());
         assertEquals("Bob", parsed.get(1).getUsername());
+        assertFalse(parsed.get(1).isConnected());
         assertEquals("Charlie", parsed.get(2).getUsername());
+
+        // Four-field entries from older clients remain compatible and are treated as online.
+        assertTrue(QuizProtocol.parseLeaderboard("Legacy:5:1:1").get(0).isConnected());
 
         // Empty and malformed handling
         assertTrue(QuizProtocol.parseLeaderboard("").isEmpty());

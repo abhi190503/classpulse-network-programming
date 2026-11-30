@@ -229,6 +229,13 @@ class QuizServerTest {
                 Thread.sleep(50);
             }
 
+            QuizLeaderboardEntry departed = server.getLeaderboard().stream()
+                    .filter(entry -> "ClientB".equals(entry.getUsername()))
+                    .findFirst()
+                    .orElseThrow();
+            assertFalse(departed.isConnected(),
+                    "Session score history should remain but a departed participant must be marked left");
+
             // ClientA and ClientC must continue completely unimpeded
             QuizQuestion q1 = server.getQuestions().get(0);
             clientA.sendLine("ANSWER\t1\t" + q1.getCorrectOptionIndex());

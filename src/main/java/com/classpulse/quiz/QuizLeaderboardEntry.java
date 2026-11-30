@@ -11,12 +11,19 @@ public final class QuizLeaderboardEntry implements Comparable<QuizLeaderboardEnt
     private final int score;
     private final int correctAnswers;
     private final int totalAnswered;
+    private final boolean connected;
 
     public QuizLeaderboardEntry(String username, int score, int correctAnswers, int totalAnswered) {
+        this(username, score, correctAnswers, totalAnswered, true);
+    }
+
+    public QuizLeaderboardEntry(String username, int score, int correctAnswers, int totalAnswered,
+                                boolean connected) {
         this.username = Objects.requireNonNull(username, "Username cannot be null").trim();
         this.score = score;
         this.correctAnswers = correctAnswers;
         this.totalAnswered = totalAnswered;
+        this.connected = connected;
     }
 
     public String getUsername() {
@@ -33,6 +40,10 @@ public final class QuizLeaderboardEntry implements Comparable<QuizLeaderboardEnt
 
     public int getTotalAnswered() {
         return totalAnswered;
+    }
+
+    public boolean isConnected() {
+        return connected;
     }
 
     @Override
@@ -58,16 +69,18 @@ public final class QuizLeaderboardEntry implements Comparable<QuizLeaderboardEnt
         return score == that.score &&
                 correctAnswers == that.correctAnswers &&
                 totalAnswered == that.totalAnswered &&
+                connected == that.connected &&
                 username.equalsIgnoreCase(that.username);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(username.toLowerCase(), score, correctAnswers, totalAnswered);
+        return Objects.hash(username.toLowerCase(), score, correctAnswers, totalAnswered, connected);
     }
 
     @Override
     public String toString() {
-        return username + " (" + score + " pts, " + correctAnswers + "/" + totalAnswered + " correct)";
+        return username + " (" + score + " pts, " + correctAnswers + "/" + totalAnswered
+                + " correct, " + (connected ? "online" : "left") + ")";
     }
 }

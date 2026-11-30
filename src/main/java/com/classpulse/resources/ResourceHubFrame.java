@@ -1,5 +1,6 @@
 package com.classpulse.resources;
 
+import com.classpulse.common.ui.ClassPulseTheme;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -36,7 +37,8 @@ public final class ResourceHubFrame extends JFrame {
         setLocationByPlatform(true);
 
         JPanel root = new JPanel(new BorderLayout(12, 12));
-        root.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
+        root.setBackground(ClassPulseTheme.BACKGROUND);
+        root.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
         root.add(createHeader(), BorderLayout.NORTH);
         root.add(createResultsPanel(), BorderLayout.CENTER);
         root.add(statusLabel, BorderLayout.SOUTH);
@@ -46,16 +48,28 @@ public final class ResourceHubFrame extends JFrame {
 
     private JPanel createHeader() {
         JPanel header = new JPanel(new BorderLayout(8, 8));
-        JLabel title = new JLabel("CLASSPULSE - LEARNING RESOURCE HUB | URL / DNS ANALYZER");
-        title.setFont(title.getFont().deriveFont(Font.BOLD, 16F));
-        header.add(title, BorderLayout.NORTH);
+        header.setBackground(ClassPulseTheme.CARD);
+        header.setBorder(ClassPulseTheme.cardBorder());
+        JPanel heading = new JPanel(new GridLayout(2, 1, 0, 3));
+        heading.setOpaque(false);
+        JLabel title = ClassPulseTheme.label("URL/DNS Learning Resource Hub", 24, Font.BOLD,
+                ClassPulseTheme.NAVY);
+        heading.add(title);
+        heading.add(ClassPulseTheme.label("Inspect URL structure, DNS resolution, and HTTP availability",
+                12, Font.PLAIN, ClassPulseTheme.SECONDARY_TEXT));
+        header.add(heading, BorderLayout.NORTH);
 
         JPanel inputPanel = new JPanel(new BorderLayout(8, 0));
+        inputPanel.setOpaque(false);
         inputPanel.add(new JLabel("Enter Learning Resource URL:"), BorderLayout.WEST);
+        ClassPulseTheme.styleInput(urlField);
         inputPanel.add(urlField, BorderLayout.CENTER);
         header.add(inputPanel, BorderLayout.CENTER);
 
-        JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        controls.setOpaque(false);
+        ClassPulseTheme.stylePrimaryButton(analyzeButton);
+        ClassPulseTheme.styleSecondaryButton(clearButton);
         analyzeButton.addActionListener(this::analyzeResource);
         clearButton.addActionListener(this::clearResults);
         controls.add(analyzeButton);
@@ -66,6 +80,7 @@ public final class ResourceHubFrame extends JFrame {
 
     private JPanel createResultsPanel() {
         JPanel results = new JPanel(new GridLayout(3, 1, 0, 10));
+        results.setBackground(ClassPulseTheme.BACKGROUND);
         results.add(section("URL INFORMATION", urlInformation));
         results.add(section("DNS INFORMATION", dnsInformation));
         results.add(section("NETWORK AVAILABILITY", availabilityInformation));
@@ -74,7 +89,8 @@ public final class ResourceHubFrame extends JFrame {
 
     private static JPanel section(String title, JTextArea area) {
         JPanel panel = new JPanel(new BorderLayout());
-        panel.setBorder(BorderFactory.createTitledBorder(title));
+        panel.setBackground(ClassPulseTheme.CARD);
+        panel.setBorder(ClassPulseTheme.titledBorder(title));
         panel.add(new JScrollPane(area), BorderLayout.CENTER);
         return panel;
     }
@@ -84,6 +100,7 @@ public final class ResourceHubFrame extends JFrame {
         area.setEditable(false);
         area.setLineWrap(true);
         area.setWrapStyleWord(true);
+        ClassPulseTheme.styleTextArea(area, true);
         return area;
     }
 

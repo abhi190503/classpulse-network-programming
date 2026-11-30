@@ -252,6 +252,14 @@ public final class SecureFeedbackServer implements AutoCloseable {
                 serverSocket.close();
             } finally {
                 if (activeClient != null) {
+                    // A hard close is intentional during application shutdown. On Windows,
+                    // closing an SSLSocket concurrently with a blocked TLS read can otherwise
+                    // leave the peer waiting until its read timeout even though serve() ended.
+                    try {
+                        activeClient.setSoLinger(true, 0);
+                    } catch (SocketException ignored) {
+                        // close() below remains the authoritative cleanup operation.
+                    }
                     activeClient.close();
                 }
             }

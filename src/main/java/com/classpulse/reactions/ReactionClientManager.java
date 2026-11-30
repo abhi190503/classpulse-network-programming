@@ -7,8 +7,10 @@ import java.net.SocketException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -33,7 +35,7 @@ public class ReactionClientManager {
 
     private final UdpTransportService transportService;
     private final Map<String, Participant> participants = new ConcurrentHashMap<>();
-    private final List<ReactionEventListener> listeners = new CopyOnWriteArrayList<>();
+    private final CopyOnWriteArrayList<ReactionEventListener> listeners = new CopyOnWriteArrayList<>();
     private final AtomicBoolean active = new AtomicBoolean(false);
 
     private ScheduledExecutorService scheduler;
@@ -67,7 +69,7 @@ public class ReactionClientManager {
 
     public void addListener(ReactionEventListener listener) {
         if (listener != null) {
-            listeners.add(listener);
+            listeners.addIfAbsent(listener);
         }
     }
 
@@ -274,22 +276,28 @@ public class ReactionClientManager {
     }
 
     private void broadcastBytes(byte[] data) {
-        // 1. Send to standard target discovery port on localhost if different from our own port
+        Set<InetSocketAddress> destinations = new LinkedHashSet<>();
+
+        // The configured discovery endpoint can also become a discovered peer. Build one
+        // destination set so a single logical broadcast never sends two datagrams there.
         if (targetDiscoveryPort > 0 && targetDiscoveryPort != getBoundPort()) {
             try {
                 InetAddress targetAddr = bindAddress != null ? bindAddress : InetAddress.getByName("127.0.0.1");
-                transportService.send(data, new InetSocketAddress(targetAddr, targetDiscoveryPort));
+                destinations.add(new InetSocketAddress(targetAddr, targetDiscoveryPort));
             } catch (IOException ignored) {
                 // If target port is not listening yet, UDP silently drops; expected
             }
         }
 
-        // 2. Unicast to all currently discovered peers
         for (Participant peer : participants.values()) {
+            destinations.add(peer.getAddress());
+        }
+
+        for (InetSocketAddress destination : destinations) {
             try {
-                transportService.send(data, peer.getAddress());
+                transportService.send(data, destination);
             } catch (IOException e) {
-                notifyError("Failed sending datagram to " + peer.getAddress() + ": " + e.getMessage(), e);
+                notifyError("Failed sending datagram to " + destination + ": " + e.getMessage(), e);
             }
         }
     }

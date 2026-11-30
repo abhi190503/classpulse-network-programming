@@ -100,7 +100,8 @@ public final class QuizProtocol {
             sb.append(entry.getUsername()).append(':')
               .append(entry.getScore()).append(':')
               .append(entry.getCorrectAnswers()).append(':')
-              .append(entry.getTotalAnswered());
+              .append(entry.getTotalAnswered()).append(':')
+              .append(entry.isConnected() ? "ONLINE" : "LEFT");
         }
         return sb.toString();
     }
@@ -119,7 +120,8 @@ public final class QuizProtocol {
                     int score = Integer.parseInt(parts[1]);
                     int correct = Integer.parseInt(parts[2]);
                     int total = Integer.parseInt(parts[3]);
-                    list.add(new QuizLeaderboardEntry(user, score, correct, total));
+                    boolean connected = parts.length < 5 || !"LEFT".equalsIgnoreCase(parts[4]);
+                    list.add(new QuizLeaderboardEntry(user, score, correct, total, connected));
                 } catch (NumberFormatException ignored) {
                     // Skip malformed entries safely
                 }

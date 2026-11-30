@@ -1,6 +1,7 @@
 package com.classpulse.launcher;
 
 import com.classpulse.chat.ChatClientUI;
+import com.classpulse.common.ui.ClassPulseTheme;
 import com.classpulse.feedback.SecureFeedbackUI;
 import com.classpulse.quiz.QuizUI;
 import com.classpulse.reactions.ReactionUI;
@@ -35,13 +36,13 @@ import javax.swing.SwingUtilities;
 
 /** Responsive dashboard that connects the five existing module entry points. */
 public final class ClassPulseDashboard extends JPanel {
-    private static final Color BACKGROUND = new Color(242, 246, 250);
-    private static final Color CARD = Color.WHITE;
-    private static final Color INK = new Color(25, 42, 62);
-    private static final Color MUTED = new Color(85, 101, 117);
-    private static final Color ACCENT = new Color(0, 105, 98);
-    private static final Color SUCCESS = new Color(24, 126, 74);
-    private static final Color ERROR = new Color(174, 42, 52);
+    private static final Color BACKGROUND = ClassPulseTheme.BACKGROUND;
+    private static final Color CARD = ClassPulseTheme.CARD;
+    private static final Color INK = ClassPulseTheme.TEXT;
+    private static final Color MUTED = ClassPulseTheme.SECONDARY_TEXT;
+    private static final Color ACCENT = ClassPulseTheme.TEAL;
+    private static final Color SUCCESS = ClassPulseTheme.SUCCESS;
+    private static final Color ERROR = ClassPulseTheme.ERROR;
 
     private final ModuleCoordinator coordinator;
     private final EnumMap<ModuleDefinition, JLabel> statuses = new EnumMap<>(ModuleDefinition.class);
@@ -64,12 +65,12 @@ public final class ClassPulseDashboard extends JPanel {
 
     private JPanel buildHeader() {
         JPanel header = new JPanel();
-        header.setBackground(new Color(21, 45, 68));
+        header.setBackground(ClassPulseTheme.NAVY);
         header.setBorder(BorderFactory.createEmptyBorder(20, 28, 18, 28));
         header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
         JLabel title = label("ClassPulse", 28, Font.BOLD, Color.WHITE);
         JLabel subtitle = label("Interactive Classroom Networking Platform", 15, Font.PLAIN,
-                new Color(210, 225, 236));
+                ClassPulseTheme.HEADER_SECONDARY);
         header.add(title);
         header.add(Box.createVerticalStrut(5));
         header.add(subtitle);
@@ -126,10 +127,8 @@ public final class ClassPulseDashboard extends JPanel {
         JPanel card = new JPanel(new GridBagLayout());
         card.setBackground(CARD);
         card.setAlignmentX(Component.LEFT_ALIGNMENT);
-        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 150));
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(217, 226, 234)),
-                BorderFactory.createEmptyBorder(15, 18, 15, 18)));
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 160));
+        card.setBorder(ClassPulseTheme.cardBorder());
 
         GridBagConstraints layout = new GridBagConstraints();
         layout.gridx = 0;
@@ -172,7 +171,13 @@ public final class ClassPulseDashboard extends JPanel {
     private JButton action(String text, String name, Runnable task) {
         JButton button = new JButton(text);
         button.setName(name);
-        button.setFocusPainted(false);
+        if (name.endsWith("-stop")) {
+            ClassPulseTheme.styleDangerButton(button);
+        } else if (name.endsWith("-start")) {
+            ClassPulseTheme.stylePrimaryButton(button);
+        } else {
+            ClassPulseTheme.styleSecondaryButton(button);
+        }
         button.addActionListener(event -> task.run());
         return button;
     }
@@ -358,7 +363,7 @@ public final class ClassPulseDashboard extends JPanel {
 
     private static JLabel label(String text, int size, int style, Color color) {
         JLabel label = new JLabel(text);
-        label.setFont(new Font(Font.SANS_SERIF, style, size));
+        label.setFont(ClassPulseTheme.font(style, size));
         label.setForeground(color);
         return label;
     }

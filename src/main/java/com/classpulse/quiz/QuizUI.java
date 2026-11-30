@@ -1,5 +1,6 @@
 package com.classpulse.quiz;
 
+import com.classpulse.common.ui.ClassPulseTheme;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.DefaultListModel;
@@ -34,14 +35,14 @@ import java.util.List;
  */
 public final class QuizUI extends JPanel implements QuizEventListener {
 
-    private static final Color BG_COLOR = new Color(245, 247, 251);
-    private static final Color HEADER_COLOR = new Color(24, 42, 64);
-    private static final Color ACCENT_COLOR = new Color(0, 111, 104);
-    private static final Color CARD_BG = Color.WHITE;
-    private static final Color CORRECT_COLOR = new Color(34, 139, 34);
-    private static final Color INCORRECT_COLOR = new Color(178, 34, 34);
-    private static final Color OPTION_NORMAL_COLOR = new Color(30, 41, 59);
-    private static final Color OPTION_SELECTED_COLOR = new Color(0, 85, 185);
+    private static final Color BG_COLOR = ClassPulseTheme.BACKGROUND;
+    private static final Color HEADER_COLOR = ClassPulseTheme.NAVY;
+    private static final Color ACCENT_COLOR = ClassPulseTheme.TEAL;
+    private static final Color CARD_BG = ClassPulseTheme.CARD;
+    private static final Color CORRECT_COLOR = ClassPulseTheme.SUCCESS;
+    private static final Color INCORRECT_COLOR = ClassPulseTheme.ERROR;
+    private static final Color OPTION_NORMAL_COLOR = ClassPulseTheme.TEXT;
+    private static final Color OPTION_SELECTED_COLOR = ClassPulseTheme.SELECTED;
 
     private final JTextField hostField = new JTextField(QuizClient.DEFAULT_HOST, 10);
     private final JTextField portField = new JTextField(String.valueOf(QuizClient.DEFAULT_PORT), 5);
@@ -75,6 +76,13 @@ public final class QuizUI extends JPanel implements QuizEventListener {
         setBackground(BG_COLOR);
         setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 
+        for (JTextField field : new JTextField[]{hostField, portField, usernameField}) {
+            ClassPulseTheme.styleInput(field);
+        }
+        ClassPulseTheme.stylePrimaryButton(connectButton);
+        ClassPulseTheme.styleDangerButton(disconnectButton);
+        ClassPulseTheme.stylePrimaryButton(submitButton);
+
         add(createTopPanel(), BorderLayout.NORTH);
         add(createCenterPanel(), BorderLayout.CENTER);
         add(createBottomPanel(), BorderLayout.SOUTH);
@@ -86,10 +94,7 @@ public final class QuizUI extends JPanel implements QuizEventListener {
     private JPanel createTopPanel() {
         JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
         panel.setBackground(CARD_BG);
-        panel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(220, 227, 234)),
-                BorderFactory.createEmptyBorder(6, 10, 6, 10)
-        ));
+        panel.setBorder(ClassPulseTheme.cardBorder());
 
         panel.add(new JLabel("Host:"));
         panel.add(hostField);
@@ -98,15 +103,9 @@ public final class QuizUI extends JPanel implements QuizEventListener {
         panel.add(new JLabel("Name:"));
         panel.add(usernameField);
 
-        connectButton.setBackground(ACCENT_COLOR);
-        connectButton.setForeground(Color.WHITE);
-        connectButton.setFocusPainted(false);
         panel.add(connectButton);
 
         disconnectButton.setEnabled(false);
-        disconnectButton.setBackground(new Color(230, 235, 240));
-        disconnectButton.setForeground(new Color(130, 140, 150));
-        disconnectButton.setFocusPainted(false);
         panel.add(disconnectButton);
 
         return panel;
@@ -119,12 +118,9 @@ public final class QuizUI extends JPanel implements QuizEventListener {
         // Left: Question Card
         JPanel questionCard = new JPanel(new BorderLayout(8, 8));
         questionCard.setBackground(CARD_BG);
-        questionCard.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(220, 227, 234)),
-                BorderFactory.createEmptyBorder(12, 12, 12, 12)
-        ));
+        questionCard.setBorder(ClassPulseTheme.cardBorder());
 
-        progressLabel.setFont(new Font("Segoe UI", Font.BOLD, 14));
+        progressLabel.setFont(ClassPulseTheme.font(Font.BOLD, 16));
         progressLabel.setForeground(HEADER_COLOR);
         questionCard.add(progressLabel, BorderLayout.NORTH);
 
@@ -134,10 +130,9 @@ public final class QuizUI extends JPanel implements QuizEventListener {
         questionTextArea.setWrapStyleWord(true);
         questionTextArea.setLineWrap(true);
         questionTextArea.setEditable(false);
-        questionTextArea.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        questionTextArea.setBackground(new Color(250, 252, 255));
+        ClassPulseTheme.styleTextArea(questionTextArea, false);
         questionTextArea.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(210, 220, 230)),
+                BorderFactory.createLineBorder(ClassPulseTheme.BORDER),
                 BorderFactory.createEmptyBorder(8, 8, 8, 8)
         ));
         qContent.add(new JScrollPane(questionTextArea), BorderLayout.NORTH);
@@ -148,10 +143,9 @@ public final class QuizUI extends JPanel implements QuizEventListener {
         JPanel submitPanel = new JPanel(new BorderLayout(6, 6));
         submitPanel.setOpaque(false);
 
-        submitButton.setFocusPainted(false);
         updateSubmitButtonState(false);
 
-        feedbackLabel.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        feedbackLabel.setFont(ClassPulseTheme.font(Font.BOLD, 12));
         feedbackLabel.setHorizontalAlignment(JLabel.CENTER);
 
         submitPanel.add(submitButton, BorderLayout.NORTH);
@@ -163,18 +157,15 @@ public final class QuizUI extends JPanel implements QuizEventListener {
         // Right: Leaderboard & System Messages
         JPanel rightPanel = new JPanel(new BorderLayout(8, 8));
         rightPanel.setBackground(CARD_BG);
-        rightPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(220, 227, 234)),
-                BorderFactory.createEmptyBorder(12, 12, 12, 12)
-        ));
+        rightPanel.setBorder(ClassPulseTheme.cardBorder());
 
-        JLabel lbTitle = new JLabel("Live Leaderboard (Thread-Safe Rankings)");
-        lbTitle.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        JLabel lbTitle = new JLabel("Session Leaderboard (left players retain scores)");
+        lbTitle.setFont(ClassPulseTheme.font(Font.BOLD, 13));
         lbTitle.setForeground(HEADER_COLOR);
         rightPanel.add(lbTitle, BorderLayout.NORTH);
 
-        leaderboardList.setFont(new Font("Monospaced", Font.PLAIN, 12));
-        leaderboardList.setBackground(new Color(250, 252, 255));
+        leaderboardList.setFont(ClassPulseTheme.monospaced(Font.PLAIN, 12));
+        leaderboardList.setBackground(ClassPulseTheme.SURFACE_SUBTLE);
         JScrollPane lbScroll = new JScrollPane(leaderboardList);
         lbScroll.setPreferredSize(new Dimension(280, 160));
         rightPanel.add(lbScroll, BorderLayout.CENTER);
@@ -182,11 +173,11 @@ public final class QuizUI extends JPanel implements QuizEventListener {
         JPanel logPanel = new JPanel(new BorderLayout(4, 4));
         logPanel.setOpaque(false);
         JLabel logTitle = new JLabel("Announcements & Activity:");
-        logTitle.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+        logTitle.setFont(ClassPulseTheme.font(Font.BOLD, 12));
         logPanel.add(logTitle, BorderLayout.NORTH);
 
         systemLogArea.setEditable(false);
-        systemLogArea.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+        ClassPulseTheme.styleTextArea(systemLogArea, false);
         systemLogArea.setLineWrap(true);
         systemLogArea.setWrapStyleWord(true);
         logPanel.add(new JScrollPane(systemLogArea), BorderLayout.CENTER);
@@ -201,13 +192,10 @@ public final class QuizUI extends JPanel implements QuizEventListener {
     private JPanel createBottomPanel() {
         JPanel statusPanel = new JPanel(new BorderLayout(10, 0));
         statusPanel.setBackground(CARD_BG);
-        statusPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(220, 227, 234)),
-                BorderFactory.createEmptyBorder(6, 12, 6, 12)
-        ));
+        statusPanel.setBorder(ClassPulseTheme.cardBorder());
 
-        statusLabel.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        scoreLabel.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        statusLabel.setFont(ClassPulseTheme.font(Font.PLAIN, 12));
+        scoreLabel.setFont(ClassPulseTheme.font(Font.BOLD, 13));
         scoreLabel.setForeground(ACCENT_COLOR);
 
         statusPanel.add(statusLabel, BorderLayout.WEST);
@@ -252,8 +240,6 @@ public final class QuizUI extends JPanel implements QuizEventListener {
             } catch (Exception ex) {
                 SwingUtilities.invokeLater(() -> {
                     connectButton.setEnabled(true);
-                    connectButton.setBackground(ACCENT_COLOR);
-                    connectButton.setForeground(Color.WHITE);
                     statusLabel.setText("Status: Connection failed (" + ex.getMessage() + ")");
                     JOptionPane.showMessageDialog(QuizUI.this, "Connection failed: " + ex.getMessage(), "Connection Error", JOptionPane.ERROR_MESSAGE);
                 });
@@ -295,10 +281,10 @@ public final class QuizUI extends JPanel implements QuizEventListener {
         for (JRadioButton rb : optionRadioButtons) {
             rb.setEnabled(false);
             if (rb.isSelected()) {
-                rb.setFont(new Font("Segoe UI", Font.BOLD, 13));
+                rb.setFont(ClassPulseTheme.font(Font.BOLD, 13));
                 rb.setForeground(OPTION_SELECTED_COLOR);
             } else {
-                rb.setForeground(new Color(120, 130, 140));
+                rb.setForeground(ClassPulseTheme.SECONDARY_TEXT);
             }
         }
         feedbackLabel.setText("Submitting answer...");
@@ -334,22 +320,16 @@ public final class QuizUI extends JPanel implements QuizEventListener {
 
     private void updateSubmitButtonState(boolean enabled) {
         submitButton.setEnabled(enabled);
-        if (enabled) {
-            submitButton.setBackground(ACCENT_COLOR);
-            submitButton.setForeground(Color.WHITE);
-        } else {
-            submitButton.setBackground(new Color(230, 235, 240));
-            submitButton.setForeground(new Color(130, 140, 150));
-        }
+        ClassPulseTheme.refreshButton(submitButton);
     }
 
     private void updateRadioSelectionColors() {
         for (JRadioButton rb : optionRadioButtons) {
             if (rb.isSelected()) {
-                rb.setFont(new Font("Segoe UI", Font.BOLD, 13));
+                rb.setFont(ClassPulseTheme.font(Font.BOLD, 13));
                 rb.setForeground(OPTION_SELECTED_COLOR);
             } else {
-                rb.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+                rb.setFont(ClassPulseTheme.font(Font.PLAIN, 12));
                 rb.setForeground(OPTION_NORMAL_COLOR);
             }
         }
@@ -363,12 +343,8 @@ public final class QuizUI extends JPanel implements QuizEventListener {
     public void onConnected(String host, int port) {
         SwingUtilities.invokeLater(() -> {
             connectButton.setEnabled(false);
-            connectButton.setBackground(new Color(230, 235, 240));
-            connectButton.setForeground(new Color(130, 140, 150));
 
             disconnectButton.setEnabled(true);
-            disconnectButton.setBackground(new Color(178, 34, 34));
-            disconnectButton.setForeground(Color.WHITE);
 
             hostField.setEditable(false);
             portField.setEditable(false);
@@ -399,7 +375,7 @@ public final class QuizUI extends JPanel implements QuizEventListener {
             for (String optText : question.getOptions()) {
                 JRadioButton rb = new JRadioButton(optText);
                 rb.setOpaque(false);
-                rb.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+                rb.setFont(ClassPulseTheme.font(Font.PLAIN, 12));
                 rb.setForeground(OPTION_NORMAL_COLOR);
                 optionsGroup.add(rb);
                 optionRadioButtons.add(rb);
@@ -440,8 +416,10 @@ public final class QuizUI extends JPanel implements QuizEventListener {
             leaderboardModel.clear();
             int rank = 1;
             for (QuizLeaderboardEntry entry : leaderboard) {
-                String line = String.format("%2d. %-14s : %3d pts (%d/%d)",
-                        rank++, entry.getUsername(), entry.getScore(), entry.getCorrectAnswers(), entry.getTotalAnswered());
+                String state = entry.isConnected() ? "online" : "left";
+                String line = String.format("%2d. %-14s : %3d pts (%d/%d) [%s]",
+                        rank++, entry.getUsername(), entry.getScore(), entry.getCorrectAnswers(),
+                        entry.getTotalAnswered(), state);
                 leaderboardModel.addElement(line);
             }
         });
@@ -454,7 +432,7 @@ public final class QuizUI extends JPanel implements QuizEventListener {
             questionTextArea.setText(summary);
             optionsPanel.removeAll();
             optionRadioButtons.clear();
-            submitButton.setEnabled(false);
+            updateSubmitButtonState(false);
             feedbackLabel.setText("Quiz finished! Check your final ranking on the leaderboard.");
             feedbackLabel.setForeground(ACCENT_COLOR);
             systemLogArea.append("QUIZ COMPLETED: " + summary + "\n");
@@ -482,12 +460,8 @@ public final class QuizUI extends JPanel implements QuizEventListener {
     public void onDisconnected(String reason) {
         SwingUtilities.invokeLater(() -> {
             connectButton.setEnabled(true);
-            connectButton.setBackground(ACCENT_COLOR);
-            connectButton.setForeground(Color.WHITE);
 
             disconnectButton.setEnabled(false);
-            disconnectButton.setBackground(new Color(230, 235, 240));
-            disconnectButton.setForeground(new Color(130, 140, 150));
 
             hostField.setEditable(true);
             portField.setEditable(true);
@@ -496,6 +470,26 @@ public final class QuizUI extends JPanel implements QuizEventListener {
             resetQuestionCard();
             systemLogArea.append("Disconnected: " + reason + "\n");
         });
+    }
+
+    JButton getConnectButton() {
+        return connectButton;
+    }
+
+    JButton getDisconnectButton() {
+        return disconnectButton;
+    }
+
+    JButton getSubmitButton() {
+        return submitButton;
+    }
+
+    List<JRadioButton> getOptionRadioButtons() {
+        return List.copyOf(optionRadioButtons);
+    }
+
+    DefaultListModel<String> getLeaderboardModel() {
+        return leaderboardModel;
     }
 
     /**
@@ -513,6 +507,7 @@ public final class QuizUI extends JPanel implements QuizEventListener {
                 UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
             } catch (Exception ignored) {
             }
+            ClassPulseTheme.applyGlobalDefaults();
 
             JFrame frame = new JFrame("ClassPulse - Multithreaded Live Quiz");
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
