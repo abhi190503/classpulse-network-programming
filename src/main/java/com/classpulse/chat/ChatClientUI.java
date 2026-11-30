@@ -1,7 +1,9 @@
 package com.classpulse.chat;
 
+import com.classpulse.common.ui.ClassPulseTheme;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -51,8 +53,10 @@ public final class ChatClientUI extends JFrame implements ChatClient.Listener {
     }
 
     private void buildInterface() {
+        getContentPane().setBackground(ClassPulseTheme.BACKGROUND);
         JPanel connectionPanel = new JPanel(new GridBagLayout());
-        connectionPanel.setBorder(BorderFactory.createEmptyBorder(8, 8, 4, 8));
+        connectionPanel.setBackground(ClassPulseTheme.CARD);
+        connectionPanel.setBorder(ClassPulseTheme.cardBorder());
         GridBagConstraints constraints = new GridBagConstraints();
         constraints.insets = new Insets(2, 4, 2, 4);
         constraints.gridx = 0;
@@ -61,6 +65,12 @@ public final class ChatClientUI extends JFrame implements ChatClient.Listener {
         addConnectionField(connectionPanel, constraints, "Server:", hostField);
         addConnectionField(connectionPanel, constraints, "Port:", portField);
         addConnectionField(connectionPanel, constraints, "Username:", usernameField);
+        for (JTextField field : new JTextField[]{hostField, portField, usernameField, messageField}) {
+            ClassPulseTheme.styleInput(field);
+        }
+        ClassPulseTheme.stylePrimaryButton(connectButton);
+        ClassPulseTheme.styleDangerButton(disconnectButton);
+        ClassPulseTheme.stylePrimaryButton(sendButton);
         connectionPanel.add(connectButton, constraints);
         constraints.gridx++;
         connectionPanel.add(disconnectButton, constraints);
@@ -69,25 +79,39 @@ public final class ChatClientUI extends JFrame implements ChatClient.Listener {
         chatArea.setLineWrap(true);
         chatArea.setWrapStyleWord(true);
         chatArea.setFocusable(false);
+        ClassPulseTheme.styleTextArea(chatArea, false);
         JScrollPane chatScrollPane = new JScrollPane(chatArea);
-        chatScrollPane.setBorder(BorderFactory.createTitledBorder("Classroom messages"));
+        chatScrollPane.setBorder(ClassPulseTheme.titledBorder("Classroom messages"));
 
         JPanel messagePanel = new JPanel(new BorderLayout(6, 0));
-        messagePanel.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+        messagePanel.setBackground(ClassPulseTheme.CARD);
+        messagePanel.setBorder(BorderFactory.createEmptyBorder(10, 12, 6, 12));
         messagePanel.add(messageField, BorderLayout.CENTER);
         messagePanel.add(sendButton, BorderLayout.EAST);
 
         JPanel statusPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        statusPanel.setBorder(BorderFactory.createEmptyBorder(0, 8, 6, 8));
+        statusPanel.setBackground(ClassPulseTheme.CARD);
+        statusPanel.setBorder(BorderFactory.createEmptyBorder(0, 12, 10, 12));
         statusPanel.add(new JLabel("Status:"));
         statusPanel.add(statusLabel);
 
         JPanel southPanel = new JPanel(new BorderLayout());
+        southPanel.setBackground(ClassPulseTheme.CARD);
         southPanel.add(messagePanel, BorderLayout.CENTER);
         southPanel.add(statusPanel, BorderLayout.SOUTH);
 
         setLayout(new BorderLayout());
-        add(connectionPanel, BorderLayout.NORTH);
+        JPanel north = new JPanel(new BorderLayout(0, 10));
+        north.setBackground(ClassPulseTheme.BACKGROUND);
+        north.setBorder(BorderFactory.createEmptyBorder(16, 16, 0, 16));
+        north.add(ClassPulseTheme.label("TCP Classroom Chat", 24, java.awt.Font.BOLD,
+                ClassPulseTheme.NAVY), BorderLayout.NORTH);
+        north.add(connectionPanel, BorderLayout.CENTER);
+        add(north, BorderLayout.NORTH);
+        chatScrollPane.setPreferredSize(new Dimension(760, 360));
+        chatScrollPane.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createEmptyBorder(12, 16, 6, 16),
+                ClassPulseTheme.titledBorder("Classroom messages")));
         add(chatScrollPane, BorderLayout.CENTER);
         add(southPanel, BorderLayout.SOUTH);
     }
@@ -132,7 +156,7 @@ public final class ChatClientUI extends JFrame implements ChatClient.Listener {
         String host = hostField.getText();
         String username = usernameField.getText();
         connectButton.setEnabled(false);
-        setStatus("Connecting...", new Color(180, 110, 0));
+        setStatus("Connecting...", ClassPulseTheme.WARNING);
 
         new SwingWorker<ChatClient, Void>() {
             @Override
@@ -151,7 +175,7 @@ public final class ChatClientUI extends JFrame implements ChatClient.Listener {
                 } catch (Exception exception) {
                     setConnectedControls(false);
                     Throwable cause = exception.getCause() == null ? exception : exception.getCause();
-                    setStatus("Connection failed", Color.RED.darker());
+                    setStatus("Connection failed", ClassPulseTheme.ERROR);
                     showError(cause.getMessage() == null ? "Unable to connect" : cause.getMessage());
                 }
             }
@@ -227,7 +251,7 @@ public final class ChatClientUI extends JFrame implements ChatClient.Listener {
 
     @Override
     public void onConnected(String username) {
-        setStatus("Connected as " + username, new Color(0, 120, 0));
+        setStatus("Connected as " + username, ClassPulseTheme.SUCCESS);
     }
 
     @Override
@@ -245,7 +269,7 @@ public final class ChatClientUI extends JFrame implements ChatClient.Listener {
         runOnEdt(() -> {
             client = null;
             setConnectedControls(false);
-            setStatus(reason, Color.RED.darker());
+            setStatus(reason, ClassPulseTheme.ERROR);
         });
     }
 

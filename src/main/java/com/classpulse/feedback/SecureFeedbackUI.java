@@ -1,5 +1,6 @@
 package com.classpulse.feedback;
 
+import com.classpulse.common.ui.ClassPulseTheme;
 import javax.net.ssl.SSLHandshakeException;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -20,7 +21,6 @@ import javax.swing.SwingWorker;
 import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
-import javax.swing.plaf.basic.BasicButtonUI;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -45,12 +45,12 @@ import java.util.concurrent.ExecutionException;
 /** Student feedback panel and independent Swing entry point; networking stays off the EDT. */
 public final class SecureFeedbackUI extends JPanel {
 
-    private static final Color BACKGROUND = new Color(245, 247, 251);
-    private static final Color INK = new Color(24, 42, 64);
-    private static final Color MUTED = new Color(91, 105, 120);
-    private static final Color ACCENT = new Color(0, 111, 104);
-    private static final Color LINE = new Color(220, 227, 234);
-    private static final Color ERROR = new Color(165, 38, 48);
+    private static final Color BACKGROUND = ClassPulseTheme.BACKGROUND;
+    private static final Color INK = ClassPulseTheme.TEXT;
+    private static final Color MUTED = ClassPulseTheme.SECONDARY_TEXT;
+    private static final Color ACCENT = ClassPulseTheme.TEAL;
+    private static final Color LINE = ClassPulseTheme.BORDER;
+    private static final Color ERROR = ClassPulseTheme.ERROR;
     private static final String OK = "OK: Feedback received securely.";
     private static final String READY = "Ready to send.";
 
@@ -105,8 +105,7 @@ public final class SecureFeedbackUI extends JPanel {
     private JPanel buildForm() {
         JPanel form = new JPanel(new BorderLayout(0, 18));
         form.setBackground(Color.WHITE);
-        form.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(LINE),
-                BorderFactory.createEmptyBorder(22, 22, 20, 22)));
+        form.setBorder(ClassPulseTheme.cardBorder());
         form.add(buildEndpoint(), BorderLayout.NORTH);
 
         JPanel message = new JPanel(new BorderLayout(0, 10));
@@ -116,8 +115,8 @@ public final class SecureFeedbackUI extends JPanel {
         message.add(feedbackLabel, BorderLayout.NORTH);
         feedbackArea.setName("feedback-area");
         feedbackArea.getAccessibleContext().setAccessibleName("Private feedback");
-        feedbackArea.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 15));
-        feedbackArea.setForeground(INK);
+        ClassPulseTheme.styleTextArea(feedbackArea, false);
+        feedbackArea.setFont(ClassPulseTheme.font(Font.PLAIN, 15));
         feedbackArea.setLineWrap(true);
         feedbackArea.setWrapStyleWord(true);
         feedbackArea.setMargin(new Insets(10, 10, 10, 10));
@@ -138,15 +137,9 @@ public final class SecureFeedbackUI extends JPanel {
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         actions.setOpaque(false);
         sendButton.setName("send-feedback");
-        sendButton.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
-        sendButton.setUI(new BasicButtonUI());
-        sendButton.setBackground(ACCENT);
-        sendButton.setForeground(Color.WHITE);
-        sendButton.setOpaque(true);
-        sendButton.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(ACCENT),
-                BorderFactory.createEmptyBorder(8, 14, 8, 14)));
+        ClassPulseTheme.stylePrimaryButton(sendButton);
         sendButton.setPreferredSize(new Dimension(155, 40));
-        clearButton.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 14));
+        ClassPulseTheme.styleSecondaryButton(clearButton);
         clearButton.setPreferredSize(new Dimension(85, 40));
         actions.add(clearButton);
         actions.add(sendButton);
@@ -195,8 +188,8 @@ public final class SecureFeedbackUI extends JPanel {
         hostField.setName("server-host");
         portField.setName("server-port");
         for (JTextField field : new JTextField[]{hostField, portField}) {
-            field.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 14));
-            field.setMargin(new Insets(7, 8, 7, 8));
+            ClassPulseTheme.styleInput(field);
+            field.setFont(ClassPulseTheme.font(Font.PLAIN, 14));
         }
         endpoint.add(hostField, layout);
         layout.gridx = 1;
@@ -208,7 +201,7 @@ public final class SecureFeedbackUI extends JPanel {
 
     private static JLabel label(String text, int size, int style, Color color) {
         JLabel label = new JLabel(text);
-        label.setFont(new Font(Font.SANS_SERIF, style, size));
+        label.setFont(ClassPulseTheme.font(style, size));
         label.setForeground(color);
         label.setAlignmentX(LEFT_ALIGNMENT);
         return label;
@@ -377,6 +370,7 @@ public final class SecureFeedbackUI extends JPanel {
             } catch (Exception exception) {
                 // The standard Swing theme remains available if the platform theme cannot load.
             }
+            ClassPulseTheme.applyGlobalDefaults();
             SecureFeedbackUI panel = new SecureFeedbackUI();
             if (args.length >= 1) {
                 panel.hostField.setText(args[0]);

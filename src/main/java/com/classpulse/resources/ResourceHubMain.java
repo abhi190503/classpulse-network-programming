@@ -1,5 +1,6 @@
 package com.classpulse.resources;
 
+import com.classpulse.common.ui.ClassPulseTheme;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
@@ -20,5 +21,6 @@ public final class ResourceHubMain {
             UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
         } catch (ReflectiveOperationException | javax.swing.UnsupportedLookAndFeelException exception) {
         }
+        ClassPulseTheme.applyGlobalDefaults();
     }
 }

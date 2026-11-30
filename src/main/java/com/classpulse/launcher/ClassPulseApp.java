@@ -1,5 +1,6 @@
 package com.classpulse.launcher;
 
+import com.classpulse.common.ui.ClassPulseTheme;
 import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
 import java.awt.event.WindowAdapter;
@@ -55,5 +56,6 @@ public final class ClassPulseApp {
         } catch (Exception ignored) {
             // Swing's cross-platform look and feel remains a reliable fallback.
         }
+        ClassPulseTheme.applyGlobalDefaults();
     }
 }

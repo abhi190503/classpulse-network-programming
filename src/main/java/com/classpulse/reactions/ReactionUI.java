@@ -1,5 +1,6 @@
 package com.classpulse.reactions;
 
+import com.classpulse.common.ui.ClassPulseTheme;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
@@ -54,17 +55,20 @@ public class ReactionUI extends JFrame implements ReactionEventListener {
 
     public ReactionUI() {
         super("ClassPulse – UDP Reactions & Status");
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(850, 600);
-        setMinimumSize(new Dimension(650, 450));
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        setSize(920, 660);
+        setMinimumSize(new Dimension(780, 560));
         setLocationRelativeTo(null);
+        getContentPane().setBackground(ClassPulseTheme.BACKGROUND);
 
         // Top Control Panel (Display Name, Port, Start/Stop, Status Indicator)
         JPanel topPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 8));
-        topPanel.setBorder(BorderFactory.createTitledBorder("Participant & Network Configuration"));
+        topPanel.setBackground(ClassPulseTheme.CARD);
+        topPanel.setBorder(ClassPulseTheme.titledBorder("Participant & Network Configuration"));
 
         topPanel.add(new JLabel("Display Name:"));
         displayNameField = new JTextField("Student" + (int) (Math.random() * 900 + 100), 12);
+        ClassPulseTheme.styleInput(displayNameField);
         topPanel.add(displayNameField);
 
         topPanel.add(new JLabel("Local Port:"));
@@ -72,45 +76,53 @@ public class ReactionUI extends JFrame implements ReactionEventListener {
         topPanel.add(portSpinner);
 
         startButton = new JButton("Start / Connect");
+        ClassPulseTheme.stylePrimaryButton(startButton);
         startButton.addActionListener(e -> onStartClicked());
         topPanel.add(startButton);
 
         stopButton = new JButton("Disconnect");
+        ClassPulseTheme.styleDangerButton(stopButton);
         stopButton.setEnabled(false);
         stopButton.addActionListener(e -> onStopClicked());
         topPanel.add(stopButton);
 
         statusIndicator = new JLabel("● OFFLINE");
-        statusIndicator.setForeground(Color.RED);
-        statusIndicator.setFont(statusIndicator.getFont().deriveFont(Font.BOLD));
+        statusIndicator.setForeground(ClassPulseTheme.ERROR);
+        statusIndicator.setFont(ClassPulseTheme.font(Font.BOLD, 13));
         topPanel.add(statusIndicator);
 
         // Center Split Pane: Participants List (Left) and Reaction Feed (Right)
         participantListModel = new DefaultListModel<>();
         participantList = new JList<>(participantListModel);
+        participantList.setFont(ClassPulseTheme.font(Font.PLAIN, 13));
+        participantList.setBackground(ClassPulseTheme.SURFACE_SUBTLE);
         JScrollPane participantScroll = new JScrollPane(participantList);
-        participantScroll.setBorder(BorderFactory.createTitledBorder("Online Participants"));
+        participantScroll.setBorder(ClassPulseTheme.titledBorder("Online Participants"));
         participantScroll.setPreferredSize(new Dimension(220, 300));
 
         // Reaction Feed
         reactionFeedArea = new JTextArea();
         reactionFeedArea.setEditable(false);
-        reactionFeedArea.setFont(new Font("Monospaced", Font.PLAIN, 13));
+        ClassPulseTheme.styleTextArea(reactionFeedArea, true);
         JScrollPane feedScroll = new JScrollPane(reactionFeedArea);
-        feedScroll.setBorder(BorderFactory.createTitledBorder("Live Reactions Feed"));
+        feedScroll.setBorder(ClassPulseTheme.titledBorder("Live Reactions Feed"));
 
         JSplitPane splitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, participantScroll, feedScroll);
         splitPane.setDividerLocation(240);
 
         // Emoji Reactions Bar
         emojiPanel = new JPanel(new GridLayout(1, ReactionConstants.SUPPORTED_EMOJIS.length, 6, 6));
-        emojiPanel.setBorder(BorderFactory.createTitledBorder("Send Reaction (Click Emoji)"));
+        emojiPanel.setBackground(ClassPulseTheme.CARD);
+        emojiPanel.setBorder(ClassPulseTheme.titledBorder("Send Reaction (Click Emoji)"));
         emojiButtons = new JButton[ReactionConstants.SUPPORTED_EMOJIS.length];
 
         for (int i = 0; i < ReactionConstants.SUPPORTED_EMOJIS.length; i++) {
             String emoji = ReactionConstants.SUPPORTED_EMOJIS[i];
             JButton btn = new JButton(emoji);
             btn.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 24));
+            ClassPulseTheme.styleSecondaryButton(btn);
+            btn.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 24));
+            btn.setPreferredSize(new Dimension(56, 48));
             btn.setEnabled(false);
             btn.addActionListener(e -> onEmojiClicked(emoji));
             emojiButtons[i] = btn;
@@ -119,10 +131,12 @@ public class ReactionUI extends JFrame implements ReactionEventListener {
 
         // Direct Peer Discovery Bar
         JPanel peerDiscoveryPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
-        peerDiscoveryPanel.setBorder(BorderFactory.createTitledBorder("Direct Peer Connect (Optional)"));
+        peerDiscoveryPanel.setBackground(ClassPulseTheme.CARD);
+        peerDiscoveryPanel.setBorder(ClassPulseTheme.titledBorder("Direct Peer Connect (Optional)"));
 
         peerDiscoveryPanel.add(new JLabel("Peer IP:"));
         peerHostField = new JTextField("127.0.0.1", 10);
+        ClassPulseTheme.styleInput(peerHostField);
         peerDiscoveryPanel.add(peerHostField);
 
         peerDiscoveryPanel.add(new JLabel("Peer Port:"));
@@ -130,17 +144,21 @@ public class ReactionUI extends JFrame implements ReactionEventListener {
         peerDiscoveryPanel.add(peerPortSpinner);
 
         addPeerButton = new JButton("Connect Peer");
+        ClassPulseTheme.styleSecondaryButton(addPeerButton);
         addPeerButton.setEnabled(false);
         addPeerButton.addActionListener(e -> onAddPeerClicked());
         peerDiscoveryPanel.add(addPeerButton);
 
         // Bottom Container
         JPanel bottomContainer = new JPanel(new BorderLayout(5, 5));
+        bottomContainer.setBackground(ClassPulseTheme.BACKGROUND);
         bottomContainer.add(emojiPanel, BorderLayout.CENTER);
         bottomContainer.add(peerDiscoveryPanel, BorderLayout.SOUTH);
 
         // Add to main frame
-        getContentPane().setLayout(new BorderLayout(5, 5));
+        ((javax.swing.JComponent) getContentPane()).setBorder(
+                BorderFactory.createEmptyBorder(14, 14, 14, 14));
+        getContentPane().setLayout(new BorderLayout(10, 10));
         getContentPane().add(topPanel, BorderLayout.NORTH);
         getContentPane().add(splitPane, BorderLayout.CENTER);
         getContentPane().add(bottomContainer, BorderLayout.SOUTH);
@@ -183,7 +201,7 @@ public class ReactionUI extends JFrame implements ReactionEventListener {
             setEmojiButtonsEnabled(true);
 
             statusIndicator.setText("● ONLINE (Port " + actualPort + ")");
-            statusIndicator.setForeground(new Color(0, 150, 0));
+            statusIndicator.setForeground(ClassPulseTheme.SUCCESS);
 
             logFeed("System: Connected as '" + name + "' on UDP port " + actualPort);
 
@@ -207,7 +225,7 @@ public class ReactionUI extends JFrame implements ReactionEventListener {
         setEmojiButtonsEnabled(false);
 
         statusIndicator.setText("● OFFLINE");
-        statusIndicator.setForeground(Color.RED);
+        statusIndicator.setForeground(ClassPulseTheme.ERROR);
         participantListModel.clear();
         logFeed("System: Disconnected and released UDP socket.");
     }

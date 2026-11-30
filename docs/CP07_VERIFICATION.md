@@ -27,7 +27,8 @@ headless environment it exits cleanly with an explanatory message.
 - Chat uses real TCP sockets for three participants, bidirectional broadcasts, duplicate
   names, abrupt/graceful disconnects, shutdown, port release, and restart.
 - Reactions uses real UDP datagrams for discovery, heartbeat presence, reactions, graceful
-  leave, deterministic expiry, malformed packets, and socket shutdown.
+  leave, deterministic expiry, malformed packets, socket shutdown, unique broadcast
+  destinations, repeated clicks, manual/discovered peer overlap, and reconnect-safe listeners.
 - Quiz uses real TCP sockets for three and five concurrent participants, synchronized answer
   submission, isolated scores, duplicate-answer protection, disconnect isolation, and cleanup.
 - Resources uses Java URI/URL/DNS APIs and a local HTTP server for success, redirects, 404/500,
@@ -58,9 +59,12 @@ servers make the Resource Hub checks deterministic.
 3. Start Chat, open Alice, Bob, and Carol, exchange messages in both directions, close Carol,
    and confirm Alice and Bob continue. Stop and restart Chat.
 4. Open two Reactions windows. Bind them to different local ports (for example 5002 and 5006),
-   add each peer's `127.0.0.1` endpoint, send several reactions, and confirm online/leave state.
-5. Start Quiz, open three clients with unique names, submit answers from all three, confirm each
-   result and the leaderboard, close one client, and continue with the other two. Restart Quiz.
+   add each peer's `127.0.0.1` endpoint, click one reaction once, and confirm exactly one remote
+   feed entry. Click it twice more and confirm two additional entries. Confirm online/leave state.
+5. Start Quiz, open three clients with unique names, and inspect Join Quiz, Leave, and Submit
+   Answer before connecting, after joining, after selecting an answer, after submission, and
+   after leaving. Confirm every label stays legible. Submit answers, close one client, confirm
+   its retained score is marked `[left]`, and continue with the other two. Restart Quiz.
 6. Open Resource Hub. Check a valid URL such as `https://example.com/path?q=class#result`, an
    invalid value such as `not a url`, and an unavailable local URL such as
    `http://127.0.0.1:1/`. Public URL checks require internet access; automated tests do not.
@@ -72,6 +76,22 @@ servers make the Resource Hub checks deterministic.
    cleanup and port release.
 
 Do not record the manual stage as passed until these visible interactions have been performed.
+
+## Avoiding a stale JAR on Windows
+
+Close only the ClassPulse windows and servers you started. Do not terminate unrelated Java
+processes. From the repository root, verify the branch and rebuild before every visual pass:
+
+```powershell
+git branch --show-current
+mvn -B clean package
+Get-Item .\target\classpulse-network-programming-1.0.0-SNAPSHOT.jar |
+    Select-Object FullName, Length, LastWriteTime
+java -jar .\target\classpulse-network-programming-1.0.0-SNAPSHOT.jar
+```
+
+The `clean` phase removes prior compiled classes, and the displayed timestamp confirms which
+artifact is being launched.
 
 ## Troubleshooting
 
