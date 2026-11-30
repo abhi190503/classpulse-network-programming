@@ -326,7 +326,7 @@ public final class QuizServer implements AutoCloseable {
             int score = entry.getValue().get();
             int correct = correctCounts.getOrDefault(user, new AtomicInteger(0)).get();
             int total = answeredCounts.getOrDefault(user, new AtomicInteger(0)).get();
-            list.add(new QuizLeaderboardEntry(user, score, correct, total));
+            list.add(new QuizLeaderboardEntry(user, score, correct, total, clients.containsKey(user)));
         }
         Collections.sort(list);
         return Collections.unmodifiableList(list);
