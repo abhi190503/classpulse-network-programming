@@ -6,9 +6,12 @@ import org.junit.jupiter.api.Test;
 
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.DatagramSocket;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -116,6 +119,76 @@ class ReactionClientManagerTest {
     }
 
     @Test
+    @DisplayName("Discovery and manual peer registration deliver exactly one datagram per click")
+    void testDiscoveryDestinationIsNotSentTwice() throws Exception {
+        InetAddress localhost = InetAddress.getByName("127.0.0.1");
+        int alicePort = freeUdpPort();
+        int bobPort = freeUdpPort();
+        while (bobPort == alicePort) {
+            bobPort = freeUdpPort();
+        }
+
+        clientA = new ReactionClientManager("alice-id", "Alice", alicePort, localhost,
+                0, 250, 2_000);
+        clientB = new ReactionClientManager("bob-id", "Bob", bobPort, localhost,
+                alicePort, 250, 2_000);
+        AtomicInteger received = new AtomicInteger();
+        clientA.addListener(new ReactionEventListenerAdapter() {
+            @Override
+            public void onReactionReceived(ReactionPacket packet, InetSocketAddress senderAddress) {
+                if ("bob-id".equals(packet.getSenderId())) {
+                    received.incrementAndGet();
+                }
+            }
+        });
+
+        clientA.start();
+        clientB.start();
+        assertTrue(waitFor(() -> clientB.getActiveParticipants().containsKey("alice-id"), 3_000),
+                "Automatic discovery should register Alice as Bob's peer");
+
+        // Repeating the same manual registration must not create another logical recipient.
+        InetSocketAddress aliceAddress = new InetSocketAddress(localhost, alicePort);
+        clientB.addDirectPeer(aliceAddress);
+        clientB.addDirectPeer(aliceAddress);
+        assertTrue(waitFor(() -> clientA.getActiveParticipants().containsKey("bob-id"), 3_000));
+
+        clientB.sendReaction(ReactionConstants.SUPPORTED_EMOJIS[0]);
+        assertTrue(waitFor(() -> received.get() == 1, 2_000));
+        Thread.sleep(200);
+        assertEquals(1, received.get(), "One click must produce one remote reaction");
+
+        clientB.sendReaction(ReactionConstants.SUPPORTED_EMOJIS[0]);
+        assertTrue(waitFor(() -> received.get() == 2, 2_000));
+        Thread.sleep(200);
+        assertEquals(2, received.get(), "Two intentional clicks must remain two reactions");
+    }
+
+    @Test
+    @DisplayName("Listener registration is idempotent across reconnect-safe setup")
+    void testDuplicateListenerRegistrationDoesNotAccumulateCallbacks() throws Exception {
+        InetAddress localhost = InetAddress.getByName("127.0.0.1");
+        clientA = new ReactionClientManager("clientA", "Alice", 0, localhost, 0, 250, 2_000);
+        AtomicInteger callbacks = new AtomicInteger();
+        ReactionEventListener listener = new ReactionEventListenerAdapter() {
+            @Override
+            public void onReactionReceived(ReactionPacket packet, InetSocketAddress senderAddress) {
+                callbacks.incrementAndGet();
+            }
+        };
+        clientA.addListener(listener);
+        clientA.addListener(listener);
+        clientA.start();
+        clientA.sendReaction(ReactionConstants.SUPPORTED_EMOJIS[0]);
+        assertEquals(1, callbacks.get());
+
+        clientA.stop();
+        clientA.start();
+        clientA.sendReaction(ReactionConstants.SUPPORTED_EMOJIS[0]);
+        assertEquals(2, callbacks.get(), "Reconnect must not accumulate listener callbacks");
+    }
+
+    @Test
     @DisplayName("Participant timeout marks inactive client offline after expiration")
     void testParticipantExpiration() throws Exception {
         InetAddress localhost = InetAddress.getByName("127.0.0.1");
@@ -197,5 +270,22 @@ class ReactionClientManagerTest {
         public void onStatusMessage(String message) {}
         @Override
         public void onError(String errorMessage, Throwable cause) {}
+    }
+
+    private static int freeUdpPort() throws Exception {
+        try (DatagramSocket socket = new DatagramSocket(0, InetAddress.getByName("127.0.0.1"))) {
+            return socket.getLocalPort();
+        }
+    }
+
+    private static boolean waitFor(BooleanSupplier condition, long timeoutMillis) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + timeoutMillis;
+        while (System.currentTimeMillis() < deadline) {
+            if (condition.getAsBoolean()) {
+                return true;
+            }
+            Thread.sleep(20);
+        }
+        return condition.getAsBoolean();
     }
 }
